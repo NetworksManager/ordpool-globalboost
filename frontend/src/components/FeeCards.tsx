@@ -15,7 +15,7 @@ export function FeeCards({ fees }: { fees: RecommendedFees | undefined }) {
         <div key={label} className="fee-card" style={{ ['--c' as string]: feeColor(v ?? 1) }}>
           <div className="label">{label}</div>
           <div className="value">{v === undefined ? '–' : feeRate(v)}</div>
-          <div className="unit">sat/vB</div>
+          <div className="unit">boost/vB</div>
         </div>
       ))}
     </div>

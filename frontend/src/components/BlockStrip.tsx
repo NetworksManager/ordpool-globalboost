@@ -26,8 +26,8 @@ export function BlockStrip() {
         {projected.map((b) => (
           <Link to="/mempool" key={`m${b.index}`} className="cube-wrap" title="Projected block from the mempool">
             <div className="cube" style={{ background: blockGradient(b.feeRange) }}>
-              <div className="fee">~{feeRate(b.medianFee)} sat/vB</div>
-              <div className="range">{feeRate(b.feeRange[0])} - {feeRate(b.feeRange[b.feeRange.length - 1])} sat/vB</div>
+              <div className="fee">~{feeRate(b.medianFee)} boost/vB</div>
+              <div className="range">{feeRate(b.feeRange[0])} - {feeRate(b.feeRange[b.feeRange.length - 1])} boost/vB</div>
               <div className="amount">{bsty(b.totalFees)}</div>
               <div className="meta">{b.txCount.toLocaleString()} txs · {vbytes(b.vsize)}</div>
             </div>
@@ -38,8 +38,8 @@ export function BlockStrip() {
         {blocks.slice(0, 8).map((b) => (
           <Link to={`/block/${b.height}`} key={b.hash} className="cube-wrap">
             <div className="cube mined">
-              <div className="fee">~{b.feeRange ? feeRate(b.feeRange.median) : '0'} sat/vB</div>
-              <div className="range">{b.feeRange ? `${feeRate(b.feeRange.min)} - ${feeRate(b.feeRange.max)} sat/vB` : 'no fees'}</div>
+              <div className="fee">~{b.feeRange ? feeRate(b.feeRange.median) : '0'} boost/vB</div>
+              <div className="range">{b.feeRange ? `${feeRate(b.feeRange.min)} - ${feeRate(b.feeRange.max)} boost/vB` : 'no fees'}</div>
               <div className="amount">{bytes(b.size)}</div>
               <div className="meta">{b.txCount.toLocaleString()} txs</div>
               {b.inscriptionCount > 0 && <span className="ins">◈ {b.inscriptionCount}</span>}

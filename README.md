@@ -24,7 +24,12 @@ public REST and WebSocket API.
 - All address types the GlobalBoost Core wallet makes: Legacy (P2PKH), P2SH-SegWit, SegWit (P2WPKH and P2WSH)
   and Taproot (P2TR), plus bare public keys (P2PK) from early blocks.
 - Address pages with balance, received and sent totals, full history, UTXOs (with coinbase maturity) and unconfirmed activity.
-- Search by txid, block height or hash, address, inscription id, inscription number (`#123`), sat number, sat in decimal notation (`height.offset`) or rune name.
+- Search by txid, block height or hash, address, inscription id, inscription number (`#123`), ord-globalboost number (`-611`, `ord 611`),
+  boost number, boost in decimal notation (`height.offset`), rune name, or any words (opens Explore with that text).
+- GlobalBoost's wording throughout: the smallest unit of BSTY is a **boost** (1 BSTY = 100,000,000 boosts) and fee rates are in
+  boost/vB, as in the GlobalBoost Wallet. API field names that come from ord keep ord's spelling (`sat`, `satInfo`, `satpoint`,
+  `firstSat`, `/r/sat/`) so the wallet and other ord tools keep working. There are deliberately no `boost` twins of these
+  fields: the wallet reads `sat` under the alias `boost`, and a response carrying both names would fail there.
 
 **Live mempool**
 - Projected next blocks colored by fee rate, recommended fees, a fee-rate histogram and the latest unconfirmed transactions.
@@ -35,9 +40,31 @@ public REST and WebSocket API.
   (content type, pointer, parents, metadata, metaprotocol, content encoding, delegate, rune).
 - Their location is tracked through every transfer with ord's first-in-first-out rules,
   including inscriptions paid away as fees (they land in the next coinbase).
-- Sat numbers and rarity follow GlobalBoost's own block subsidy (347 BSTY per block below height 17,291, then 50 BSTY halving every 240,000 blocks).
+- Boost numbers and rarity follow GlobalBoost's own block subsidy (347 BSTY per block below height 17,291, then 50 BSTY halving every 240,000 blocks).
 - Inscriptions in the mempool are shown and previewed before they confirm.
-- Gallery with filters (images, SVG, HTML, text, JSON, audio, video, BRC-20), detail pages with owner, satpoint, sat, history, parents and children.
+- **Explore**: combine any filters (category, place, tag or trait, metaprotocol, title, text, content type, owner, parent,
+  delegate, ord charm, metadata date range, inscription date range, block range) with facet counts beside the results.
+  Every field on an inscription page is a link into this view, and the address bar is always a shareable link.
+- **Inscription pages** show every indexed field: decoded metadata (title, date, categories, places, tags), ord number and charms
+  (with the curse reason), boost and boost point, output value, genesis fee and transaction, the Ethereum teleburn address,
+  parents, children, delegates, and history. Tabs show the rendered content, the raw content, the metadata as JSON, the events
+  of news inscriptions, and the full API response. Related inscriptions (same metaprotocol and family, category, owner, parent,
+  delegate, transaction) and previous/next news links are underneath. Unconfirmed reveals get a waiting page that fills in when
+  the block arrives.
+- **Live news feed** (`/news`): “Today's Major Events” inscriptions from the Google News RSS flow and OP_RETURN messages, shown
+  when they enter the mempool and again when they confirm (WebSocket, with polling as a fallback). Filter by category, place,
+  text and date, sort by chain order or news date, read by day or as a flat list of events, preview each page in a sandbox.
+  News inscriptions are recognised by their metaprotocol, their metadata title, or a dated list of events on an HTML page.
+- **Inscribe tool** (`/inscribe`): forms for every field inscription pages show (text, HTML, JSON, images or any file, delegate,
+  event-style metadata like the news inscriptions, simple fields, collection traits or raw JSON, metaprotocol, parent), a live
+  preview, the metadata's CBOR size, the fee in boosts, and warnings for ord-globalboost curses. Finish in the GlobalBoost
+  Wallet (fields to copy, content and draft to download), or directly in the browser: a one-time Taproot key that never
+  leaves the page, a recovery file to download before paying, a commit address watched for the payment, and a reveal signed
+  and broadcast from the page (or a key-path sweep back). It never writes OP_RETURN outputs: those are reserved for the news flow.
+  “Inscribe similar” on any inscription page opens it prefilled.
+- **Ecosystem links** in the header menu, the footer of every page and `/ecosystem`: globalboost.ai, globalboo.st, the wallet and
+  its downloads, the paper wallet, Boostr, GlobalBoost Studio, ordinals.globalboost.info, the classic explorer and inscriber,
+  developer docs and the Bitbucket repositories.
 - Safe content viewer: content is served with `nosniff` and a sandboxing Content Security Policy, HTML runs only in
   `<iframe sandbox="allow-scripts">`, SVG only as an image, and text through a script-free preview page.
 - ord-compatible recursive endpoints (`/r/blockheight`, `/r/blockhash`, `/r/inscription/:id`, `/r/children/:id`, ...), so recursive inscriptions work.
@@ -248,6 +275,7 @@ All settings are environment variables (see [`.env.example`](.env.example) for e
 | `MAX_CONTENT_BYTES` | `4000000` | Largest inscription body stored |
 | `SAT_TRACE_MAX_HOPS` | `25000` | Limit for computing a sat number on demand |
 | `MEMPOOL_POLL_MS` | `3000` | Mempool refresh interval |
+| `ORD_JUBILEE_HEIGHT` | per network | Height from which ord's curses no longer make numbers negative (mainnet 824,544) |
 
 Front-end build variables (only needed when the UI is hosted apart from the API):
 `VITE_API_BASE`, `VITE_CONTENT_BASE`, `VITE_BASE_PATH`.
@@ -278,11 +306,14 @@ createdb ordpool
 # 3. Test data: coins on all four address types, inscriptions of many kinds,
 #    a transfer, an inscription lost to fees, a runestone, unconfirmed transactions
 cd scripts/regtest && npm install && RPC_URL=http://127.0.0.1:18443 npx tsx seed.ts && cd ../..
+#    News feed data: the Dec 14 2026 news inscription, a second day, curses, a child, a delegate,
+#    a reinscription, OP_RETURN messages, and unconfirmed items for the live feed
+cd scripts/regtest && RPC_URL=http://127.0.0.1:18443 node news.mjs all && cd ../..
 
 # 4. Backend (indexer + API on port 3000)
 cd backend && npm install
 BSTY_RPC_URL=http://127.0.0.1:18443 BSTY_RPC_USER=ordpool BSTY_RPC_PASSWORD=testpass \
-DATABASE_URL=postgres://localhost/ordpool npm run dev
+DATABASE_URL=postgres://localhost/ordpool ORD_JUBILEE_HEIGHT=100000 npm run dev
 
 # 5. Front end (http://localhost:5173, proxies the API to port 3000)
 cd frontend && npm install && npm run dev
@@ -291,7 +322,7 @@ cd frontend && npm install && npm run dev
 Tests:
 
 ```bash
-cd backend && npm test              # envelope, runestone, BRC-20, subsidy and script parsers
+cd backend && npm test              # parsers, CBOR metadata, news detection, ord curses and charms, teleburn, OP_RETURN
 python3 scripts/regtest/verify.py   # replays the chain with full sat ranges and checks every inscription
 ```
 
@@ -304,14 +335,23 @@ The explorer follows ord where GlobalBoost allows it:
 - A new inscription sits on the first sat of the input that reveals it, or at its `pointer` when that is inside the outputs.
 - Sats move first in, first out. Sats beyond the outputs are fees and go to the coinbase after the subsidy, in transaction order;
   if the coinbase does not claim them, the inscription is shown as lost.
-- Inscriptions are numbered 0, 1, 2, ... in chain order. ord's "cursed" negative numbers are not used (as on Bitcoin since the
-  Jubilee); the reasons ord would have used are still recorded per inscription.
-- Sat numbers are not kept in a full sat-range index. They are computed when needed by tracing backwards through inputs to the
+- Inscriptions are numbered 0, 1, 2, ... in chain order. Each also gets the number ord-globalboost gives it: ord's curses are
+  applied in ord's order (unrecognized even field, duplicate field, incomplete field, not in the first input, not at offset
+  zero, pointer, pushnum, reinscription), and before the jubilee height (824,544 on mainnet) cursed inscriptions count down
+  from -1. ord counts any repeated tag as a duplicate field, so metadata over 520 bytes (split across pushes) or more than one
+  parent is cursed there; Ordpool reads such inscriptions normally. Charms (cursed, vindicated, reinscription, unbound, lost,
+  burned, coin, palindrome, nineball and the rarities) follow ord. `ORD_JUBILEE_HEIGHT` overrides the jubilee for test networks.
+- Metadata (CBOR) is decoded to JSON when an inscription is indexed; older rows are decoded once at start after an upgrade.
+- Boost (sat) numbers are not kept in a full sat-range index. They are computed when needed by tracing backwards through inputs to the
   coinbase that created the sat, then cached.
 
 ## Security notes
 
-- The API is read-only and never needs wallet access; give the node an RPC user that the explorer alone uses.
+- The API never needs wallet access; give the node an RPC user that the explorer alone uses. Its one write,
+  `POST /api/v1/tx`, relays an already signed transaction to the node (`sendrawtransaction`, with the node's default maximum
+  fee rate) and is rate limited separately.
+- The inscribe tool's keys are made in the browser, kept in memory only (never in local storage or sent to the server), and
+  written only to the recovery file the user downloads.
 - Inscription content is untrusted. It is served with `X-Content-Type-Options: nosniff` and
   `Content-Security-Policy: ... sandbox allow-scripts`, so HTML or SVG opened directly runs in an opaque origin. The interface
   embeds HTML only in sandboxed iframes without same-origin access.

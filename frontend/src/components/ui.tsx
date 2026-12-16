@@ -42,16 +42,23 @@ export function Hash({ value, to, shorten, copy = true }: { value: string; to?: 
   );
 }
 
-export function Amount({ sats, unit = true, signed = false, className = '' }: { sats: number | null | undefined; unit?: boolean; signed?: boolean; className?: string }) {
-  if (sats === null || sats === undefined) return <span className={className}>–</span>;
-  const cls = signed ? (sats > 0 ? 'green' : sats < 0 ? 'red' : '') : '';
+/** An amount given in boosts (1 BSTY = 100,000,000 boosts), shown in BSTY. Hover shows the boosts. */
+export function Amount({ boosts, unit = true, signed = false, className = '' }: { boosts: number | null | undefined; unit?: boolean; signed?: boolean; className?: string }) {
+  if (boosts === null || boosts === undefined) return <span className={className}>–</span>;
+  const cls = signed ? (boosts > 0 ? 'green' : boosts < 0 ? 'red' : '') : '';
   return (
-    <span className={`mono ${cls} ${className}`}>
-      {signed && sats > 0 ? '+' : ''}
-      {bsty(sats)}
+    <span className={`mono ${cls} ${className}`} title={`${boosts.toLocaleString()} ${Math.abs(boosts) === 1 ? 'boost' : 'boosts'}`}>
+      {signed && boosts > 0 ? '+' : ''}
+      {bsty(boosts)}
       {unit && <span className="dim"> BSTY</span>}
     </span>
   );
+}
+
+/** An amount in boosts, shown as boosts (for postage, fees and output values of inscriptions). */
+export function Boosts({ value, className = '' }: { value: number | null | undefined; className?: string }) {
+  if (value === null || value === undefined) return <span className={className}>–</span>;
+  return <span className={`mono ${className}`}>{value.toLocaleString()} <span className="dim">{value === 1 ? 'boost' : 'boosts'}</span></span>;
 }
 
 export function AddressLink({ address, shorten }: { address: string | null; shorten?: number }) {
@@ -68,7 +75,7 @@ export function FeeRate({ rate, dot = true }: { rate: number | null | undefined;
     <span className="row nowrap" style={{ gap: 6, display: 'inline-flex' }}>
       {dot && <span className="fee-dot" style={{ background: feeColor(rate) }} />}
       <span>{fmtFee(rate)}</span>
-      <span className="dim small">sat/vB</span>
+      <span className="dim small">boost/vB</span>
     </span>
   );
 }

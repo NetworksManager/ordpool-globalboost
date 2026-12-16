@@ -5,7 +5,7 @@ import { API_BASE } from '../lib/api';
 
 const base = API_BASE || (typeof location !== 'undefined' ? location.origin : '');
 
-const GROUPS: [string, [string, string][]][] = [
+const GROUPS: [string, [string, string, string?][]][] = [
   ['Network', [
     ['/api/v1/status', 'Node and indexer status (heights, sync progress).'],
     ['/api/v1/stats', 'Difficulty, hashrate, supply, halving, Taproot status, counts, last 24 h.'],
@@ -15,7 +15,7 @@ const GROUPS: [string, [string, string][]][] = [
   ['Blocks', [
     ['/api/v1/blocks?before=:height&limit=15', 'Latest blocks, newest first.'],
     ['/api/v1/blocks/tip', 'Height, hash and time of the last indexed block.'],
-    ['/api/v1/block/:heightOrHash', 'Block header, size, fees, fee span, miner tag, first sat.'],
+    ['/api/v1/block/:heightOrHash', 'Block header, size, fees, fee span, miner tag, first boost (field firstSat).'],
     ['/api/v1/block/:heightOrHash/txs?page=0&limit=25', 'Transactions with inputs, outputs and inscriptions.'],
     ['/api/v1/block/:heightOrHash/txids', 'All transaction ids in block order.'],
     ['/api/v1/block/:height/inscriptions', 'Inscriptions created in the block.'],
@@ -30,21 +30,31 @@ const GROUPS: [string, [string, string][]][] = [
     ['/api/v1/address/:address/txs?before=:height-:index&limit=25', 'History, newest first, plus unconfirmed transactions.'],
     ['/api/v1/address/:address/utxo?page=0&limit=50', 'Unspent outputs with the inscriptions they hold.'],
     ['/api/v1/address/:address/inscriptions?page=0', 'Inscriptions owned by the address.'],
+    ['/api/v1/address/:address/utxo/pending', 'Unspent outputs including unconfirmed ones (used by the inscribe tool).'],
   ]],
   ['Mempool and fees', [
     ['/api/v1/mempool', 'Summary, projected blocks, fee histogram, recommended fees.'],
     ['/api/v1/mempool/recent', 'Ten most recent unconfirmed transactions.'],
     ['/api/v1/mempool/blocks', 'Projected blocks only.'],
-    ['/api/v1/fees/recommended', 'Recommended fee rates in sat/vB.'],
+    ['/api/v1/fees/recommended', 'Recommended fee rates in boost/vB.'],
   ]],
-  ['Inscriptions and sats', [
-    ['/api/v1/inscriptions?kind=image&brc20=1&order=desc&page=0&limit=48', 'Gallery listing with filters.'],
+  ['Inscriptions and boosts', [
+    ['/api/v1/inscriptions?category=&location=&tag=&metaprotocol=&metaprotocolContains=&title=&q=&contentType=&address=&parent=&delegate=&charm=&news=1&metadata=1&dateFrom=&dateTo=&from=&to=&heightFrom=&heightTo=&kind=&brc20=1&sort=number|date|size|fee&order=desc&page=0&limit=48', 'Every filter combines with the others; repeat category, location, tag or charm to require several. Cards carry title, metaprotocol, ord number and charms.'],
     ['/api/v1/inscriptions/latest?limit=12', 'Newest inscriptions.'],
-    ['/api/v1/inscription/:idOrNumber', 'Details, owner, satpoint, sat and rarity, parents, children.'],
+    ['/api/v1/inscription/:idOrNumber', 'Everything indexed: owner, location and boost point (satpoint), boost (sat) and rarity, decoded metadata, title, date, categories, places, tags, ord number, curse, charms, Ethereum teleburn address, parents, children, delegate. Negative numbers and ord:<n> are ord-globalboost numbers.'],
     ['/api/v1/inscription/:id/transfers', 'Genesis and every transfer.'],
-    ['/api/v1/sat/:sat', 'Block, offset, rarity and inscriptions of a sat.'],
-    ['/content/:id', 'Raw content (sandboxed, immutable cache).'],
+    ['/api/v1/inscription/:id/related', 'Same metaprotocol (and family), category, owner, parent, delegate and transaction; previous and next news.'],
+    ['/api/v1/facets/:field?<filters>&prefix=&limit=30', 'Values with counts for category, location, tag, metaprotocol, contentType, title or date, under the same filters.'],
+    ['/api/v1/boost/:boost', 'Block, offset, rarity and inscriptions of a boost. /api/v1/sat/:sat answers the same.'],
+    ['/content/:id', 'Raw content (sandboxed, immutable cache). Works for unconfirmed reveals too.'],
     ['/preview/:id', 'Safe HTML preview page for embedding.'],
+  ]],
+  ['Live news feed', [
+    ['/api/v1/news?category=&location=&q=&dateFrom=&dateTo=&sort=number|date&order=desc&page=0&limit=20', '“Today’s Major Events” style inscriptions with their events; unconfirmed ones in "pending" on the first page.'],
+    ['/api/v1/opreturns?q=&page=0&limit=25', 'OP_RETURN messages decoded as text where possible (segwit commitments and runestones left out); unconfirmed ones in "pending".'],
+  ]],
+  ['Broadcasting', [
+    ['/api/v1/tx', 'Broadcast a signed transaction: send {"hex": "..."}; returns {"txid": "..."}. Rate limited.', 'POST'],
   ]],
   ['Tokens', [
     ['/api/v1/brc20', 'BRC-20 tickers with deploy and mint inscription counts (not validated).'],
@@ -53,9 +63,9 @@ const GROUPS: [string, [string, string][]][] = [
     ['/api/v1/rune/:name', 'Etching details of a rune.'],
   ]],
   ['Search and recursion', [
-    ['/api/v1/search?q=', 'Resolves a txid, block, address, inscription id or #number, sat, or rune.'],
+    ['/api/v1/search?q=', 'Resolves a txid, block, address, inscription id or #number, ord number (-611, ord 611), boost, rune, or any other words (type explore).'],
     ['/r/blockheight · /r/blockhash · /r/blockhash/:height · /r/blocktime', 'Recursive endpoints for inscriptions (ord compatible).'],
-    ['/r/inscription/:id · /r/metadata/:id · /r/children/:id · /r/sat/:sat', 'Recursive inscription data.'],
+    ['/r/inscription/:id · /r/metadata/:id · /r/children/:id · /r/sat/:sat', 'Recursive inscription data (ord\'s names, so inscriptions written for ord work unchanged).'],
   ]],
 ];
 
@@ -65,16 +75,22 @@ export function ApiDocs() {
     <>
       <div className="page-head"><div className="title"><span className="eyebrow">Developers</span><h1>REST API</h1></div></div>
       <Card>
-        <p style={{ marginTop: 0 }}>All endpoints are public, read-only and return JSON. Amounts are in sats (1 BSTY = 100,000,000 sats); times are Unix seconds. Live updates are pushed over a WebSocket at <code>/api/v1/ws</code> (messages of type <code>blocks</code> and <code>mempool</code>).</p>
+        <p style={{ marginTop: 0 }}>
+          All endpoints are public and return JSON; all but broadcasting are read-only. Amounts are in boosts (1 BSTY = 100,000,000 boosts) and fee rates in boost/vB; times are Unix seconds.
+          Field names that come from ord keep ord&apos;s spelling for compatibility with the GlobalBoost Wallet and ord tools: <code>sat</code> is the boost number, <code>satInfo</code> its details, <code>satpoint</code> the boost point, <code>firstSat</code> a block&apos;s first boost.
+          Live updates are pushed over a WebSocket at <code>/api/v1/ws</code> (messages of type <code>blocks</code>, <code>mempool</code> and <code>feed</code>, the last when a news inscription or OP_RETURN message enters the mempool).
+        </p>
         <pre className="code">{`curl ${base}/api/v1/blocks/tip
 curl ${base}/api/v1/address/<address>/utxo
-curl ${base}/api/v1/inscription/0`}</pre>
+curl ${base}/api/v1/inscription/0
+curl "${base}/api/v1/news?category=Politics&location=Ukraine"
+curl ${base}/api/v1/inscription/-611`}</pre>
       </Card>
       {GROUPS.map(([title, eps]) => (
         <Card key={title} title={title}>
-          {eps.map(([path, desc]) => (
+          {eps.map(([path, desc, method = 'GET']) => (
             <div className="endpoint" key={path}>
-              <span className="method">GET</span>
+              <span className="method">{method}</span>
               <div>
                 <code className="break">{path}</code>
                 <div className="small muted">{desc}</div>

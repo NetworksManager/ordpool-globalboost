@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, Suspense, lazy, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import './styles.css';
@@ -11,11 +11,17 @@ import { Home } from './pages/Home';
 import { Blocks, BlockPage } from './pages/Blocks';
 import { TxPage } from './pages/Tx';
 import { AddressPage } from './pages/Address';
-import { Inscriptions, InscriptionPage, SatPage } from './pages/Inscriptions';
+import { InscriptionPage, BoostPage } from './pages/Inscription';
+import { Explore } from './pages/Explore';
+import { NewsPage } from './pages/News';
+import { EcosystemPage } from './pages/Ecosystem';
 import { Mempool } from './pages/Mempool';
 import { Tokens, Brc20Token, RunePage } from './pages/Tokens';
 import { StatsPage } from './pages/Stats';
 import { ApiDocs } from './pages/ApiDocs';
+
+// The inscribe tool carries the signing libraries; load it only when it is opened.
+const InscribePage = lazy(() => import('./pages/Inscribe').then((m) => ({ default: m.InscribePage })));
 
 /** /search?q=... deep links (also used by browsers' "search this site"). */
 function SearchPage() {
@@ -55,9 +61,15 @@ const router = createBrowserRouter(
         { path: '/tx/:txid', element: <TxPage /> },
         { path: '/address/:address', element: <AddressPage /> },
         { path: '/mempool', element: <Mempool /> },
-        { path: '/inscriptions', element: <Inscriptions /> },
+        { path: '/inscriptions', element: <Explore /> },
+        { path: '/explore', element: <Explore /> },
+        { path: '/news', element: <NewsPage /> },
+        { path: '/inscribe', element: <Suspense fallback={<Card><Loading lines={6} /></Card>}><InscribePage /></Suspense> },
+        { path: '/ecosystem', element: <EcosystemPage /> },
         { path: '/inscription/:id', element: <InscriptionPage /> },
-        { path: '/sat/:sat', element: <SatPage /> },
+        // ord says "sat"; GlobalBoost says "boost". Old /sat links keep working.
+        { path: '/boost/:boost', element: <BoostPage /> },
+        { path: '/sat/:boost', element: <BoostPage /> },
         { path: '/tokens', element: <Tokens /> },
         { path: '/tokens/brc20/:tick', element: <Brc20Token /> },
         { path: '/rune/:name', element: <RunePage /> },

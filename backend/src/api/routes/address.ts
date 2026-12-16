@@ -170,5 +170,10 @@ export function inscriptionCard(r: any) {
     outputValue: r.output_value ?? null,
     address: r.address ?? undefined,
     brc20: r.brc20 ?? null,
+    // Present when the query selected them (lists, feeds and related inscriptions).
+    ...(r.title !== undefined ? { title: r.title } : {}),
+    ...(r.metaprotocol !== undefined ? { metaprotocol: r.metaprotocol } : {}),
+    ...(r.ord_number !== undefined ? { ordNumber: r.ord_number === null ? null : Number(r.ord_number) } : {}),
+    ...(r.is_news !== undefined ? { isNews: r.is_news } : {}),
   };
 }

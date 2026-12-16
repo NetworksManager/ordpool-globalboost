@@ -32,7 +32,7 @@ export function Blocks() {
                   <td className="r">{b.txCount.toLocaleString()}</td>
                   <td className="r">{bytes(b.size)}</td>
                   <td className="r">{b.feeRange ? <FeeRate rate={b.feeRange.median} /> : <span className="dim">–</span>}</td>
-                  <td className="r"><Amount sats={b.fees} unit={false} /></td>
+                  <td className="r"><Amount boosts={b.fees} unit={false} /></td>
                   <td className="r">{b.inscriptionCount ? <Badge tone="red">◈ {b.inscriptionCount}</Badge> : ''}</td>
                 </tr>
               ))}
@@ -93,9 +93,9 @@ export function BlockPage() {
             ['Transactions', num(b.txCount)],
             ['Size', `${bytes(b.size)} · ${(b.weight / 1000).toFixed(1)} kWU`],
             ['Median fee rate', b.feeRange ? <FeeRate key="f" rate={b.feeRange.median} /> : '–'],
-            ['Fee span', b.feeRange ? `${b.feeRange.min.toFixed(2)} - ${b.feeRange.max.toFixed(2)} sat/vB` : '–'],
-            ['Total fees', <Amount key="fees" sats={b.fees} />],
-            ['Subsidy + fees', <Amount key="r" sats={b.subsidy + b.fees} />],
+            ['Fee span', b.feeRange ? `${b.feeRange.min.toFixed(2)} - ${b.feeRange.max.toFixed(2)} boost/vB` : '–'],
+            ['Total fees', <Amount key="fees" boosts={b.fees} />],
+            ['Subsidy + fees', <Amount key="r" boosts={b.subsidy + b.fees} />],
             ['Miner tag', b.coinbaseTag ? <span className="mono" key="c">{b.coinbaseTag}</span> : <span className="dim" key="c">none</span>],
           ]} />
         </Card>
@@ -107,7 +107,7 @@ export function BlockPage() {
             ['Version', <span className="mono" key="v">0x{b.version.toString(16)}</span>],
             ['Merkle root', <Hash key="m" value={b.merkleRoot} shorten={10} />],
             ['Previous block', b.previousHash ? <Hash key="p" value={b.previousHash} to={`/block/${b.previousHash}`} shorten={10} /> : 'genesis'],
-            ['First sat', <Link key="s" to={`/sat/${b.firstSat}`} className="mono">{b.firstSat.toLocaleString()}</Link>],
+            ['First boost', <Link key="s" to={`/boost/${b.firstSat}`} className="mono">{b.firstSat.toLocaleString()}</Link>],
             ['Inscriptions', num(b.inscriptionCount)],
             ['Runestones', num(b.runestoneCount)],
           ]} />

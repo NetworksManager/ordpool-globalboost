@@ -6,7 +6,8 @@ import { InscriptionGrid } from '../components/Inscription';
 import { Card, Stat, TimeAgo, Amount, FeeRate, Hash, Loading } from '../components/ui';
 import { useLive } from '../lib/live';
 import { useApi, useTitle } from '../lib/hooks';
-import type { InscriptionCard } from '../lib/api';
+import type { InscriptionCard, NewsItem, OpReturnItem, Paged } from '../lib/api';
+import { Numbers } from '../components/News';
 import { bsty, bytes, compact, difficulty, duration, hashrate, num, vbytes } from '../lib/format';
 import type { Stats } from './Stats';
 
@@ -15,6 +16,11 @@ export function Home() {
   const { blocks, mempool, recent, blockTick } = useLive();
   const stats = useApi<Stats>('/stats', [blockTick]);
   const latest = useApi<InscriptionCard[]>('/inscriptions/latest?limit=12', [blockTick]);
+  const { feedTick } = useLive();
+  const news = useApi<Paged<NewsItem>>('/news?limit=3', [feedTick]);
+  const ops = useApi<Paged<OpReturnItem>>('/opreturns?limit=3', [feedTick]);
+  const newsItems = [...(news.data?.pending ?? []), ...(news.data?.items ?? [])].slice(0, 3);
+  const opItems = [...(ops.data?.pending ?? []), ...(ops.data?.items ?? [])].slice(0, 2);
   const s = stats.data;
 
   return (
@@ -33,12 +39,57 @@ export function Home() {
             <span>·</span>
             <span>{mempool ? vbytes(mempool.vsize) : '–'}</span>
             <span className="spacer" />
-            <span>min {mempool ? mempool.minFeeRate : '–'} sat/vB</span>
+            <span>min {mempool ? mempool.minFeeRate : '–'} boost/vB</span>
           </div>
         </Card>
       </section>
 
+      <div className="quick-links">
+        <Link to="/news" className="quick"><span className="q-icon">📰</span><span><b>Live news</b><span className="dim small">On-chain headlines as they are broadcast</span></span></Link>
+        <Link to="/explore" className="quick"><span className="q-icon">🔎</span><span><b>Explore</b><span className="dim small">Filter by category, place, metaprotocol, date</span></span></Link>
+        <Link to="/inscribe" className="quick"><span className="q-icon">✍</span><span><b>Inscribe</b><span className="dim small">Text, HTML, images, JSON metadata</span></span></Link>
+        <a href="https://globalboost.ai/#wallet" target="_blank" rel="noopener" className="quick"><span className="q-icon">💼</span><span><b>GlobalBoost Wallet ↗</b><span className="dim small">Node, miner and Ordinals on your desktop</span></span></a>
+        <a href="https://paperwallet.globalboost.ai" target="_blank" rel="noopener" className="quick"><span className="q-icon">🧾</span><span><b>Paper Wallet ↗</b><span className="dim small">Make an offline BSTY wallet</span></span></a>
+      </div>
+
       <BlockStrip />
+
+      <Card title={<>Live news <span className="live-dot on" /></>} more={<Link to="/news">Open the feed ›</Link>}>
+        {!news.data ? <Loading /> : newsItems.length === 0 ? <div className="small dim">No news inscriptions yet.</div> : (
+          <div className="home-news">
+            {newsItems.map((n) => (
+              <div key={n.id} className="home-news-item">
+                <div className="row small" style={{ gap: 8 }}>
+                  {!n.confirmed && <span className="badge amber">in the mempool</span>}
+                  {n.date && <Link to={`/news?dateFrom=${n.date}&dateTo=${n.date}`} className="news-date">{n.date}</Link>}
+                  <Link to={`/inscription/${n.id}`} className="dim"><Numbers number={n.number} ordNumber={n.ordNumber} /></Link>
+                  <span className="dim"><TimeAgo time={n.genesis.time} /></span>
+                </div>
+                <Link to={`/inscription/${n.id}`} className="home-news-title">{n.title ?? n.metaprotocol ?? 'Untitled'}</Link>
+                <ul className="home-news-events">
+                  {n.events.slice(0, 3).map((e, i) => (
+                    <li key={i}>
+                      {e.category && <Link to={`/news?category=${encodeURIComponent(e.category)}`} className="tag cat">{e.category}</Link>} {e.title}
+                    </li>
+                  ))}
+                  {n.events.length > 3 && <li className="dim">+ {n.events.length - 3} more</li>}
+                </ul>
+              </div>
+            ))}
+            {opItems.length > 0 && (
+              <div className="home-news-item">
+                <div className="small muted" style={{ marginBottom: 4 }}>Latest OP_RETURN messages</div>
+                {opItems.map((o) => (
+                  <div key={`${o.txid}:${o.vout}`} className="small">
+                    <Link to={`/tx/${o.txid}`} className="mono dim">{o.txid.slice(0, 8)}…</Link> {o.text ?? <span className="dim mono">{o.scriptHex.slice(0, 40)}…</span>}
+                  </div>
+                ))}
+                <Link to="/news?tab=opreturn" className="small">All messages ›</Link>
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
 
       <div className="grid grid-4">
         <Stat label="Block height" value={s?.indexedHeight?.toLocaleString() ?? '–'} sub={blocks[0] ? <TimeAgo time={blocks[0].time} /> : null} />
@@ -91,7 +142,7 @@ export function Home() {
                         <td>
                           <Hash value={t.txid} to={`/tx/${t.txid}`} shorten={8} copy={false} /> {t.inscriptions > 0 && <span className="badge red">◈</span>}
                         </td>
-                        <td className="r"><Amount sats={t.value} /></td>
+                        <td className="r"><Amount boosts={t.value} /></td>
                         <td className="r"><FeeRate rate={t.effectiveFeeRate} /></td>
                       </tr>
                     ))}

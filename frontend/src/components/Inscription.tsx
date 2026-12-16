@@ -59,9 +59,13 @@ export function InscriptionCardView({ ins }: { ins: Card }) {
         <InscriptionMedia id={ins.id} kind={ins.kind} />
       </div>
       <div className="ins-meta">
-        <span className="num">#{ins.number.toLocaleString()}</span>
+        <span className="num" title={ins.ordNumber !== null && ins.ordNumber !== undefined ? `ord ${ins.ordNumber}` : undefined}>
+          #{ins.number.toLocaleString()}
+          {ins.charms?.map((c) => <span key={c.name} className="card-charm" title={c.name}>{c.icon}</span>)}
+        </span>
         {ins.brc20 ? <Brc20Badge op={ins.brc20} /> : <span className="dim tiny">{ins.contentType?.split(';')[0] ?? 'delegate'}</span>}
       </div>
+      {(ins.title || ins.metaprotocol) && <div className="ins-title" title={ins.title ?? ins.metaprotocol ?? ''}>{ins.isNews && '📰 '}{ins.title ?? ins.metaprotocol}</div>}
     </Link>
   );
 }

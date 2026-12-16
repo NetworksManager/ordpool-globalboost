@@ -20,7 +20,7 @@ export function Mempool() {
         <Stat label="Unconfirmed txs" value={num(mempool.count)} />
         <Stat label="Size" value={vbytes(mempool.vsize)} sub={`${mempool.projectedBlocks.length} block${mempool.projectedBlocks.length === 1 ? '' : 's'} worth`} />
         <Stat label="Total fees" value={<>{bsty(mempool.totalFees)} <span className="dim small">BSTY</span></>} />
-        <Stat label="Minimum fee" value={`${feeRate(mempool.minFeeRate)} sat/vB`} sub="to enter the mempool" />
+        <Stat label="Minimum fee" value={`${feeRate(mempool.minFeeRate)} boost/vB`} sub="to enter the mempool" />
       </div>
       <div className="grid grid-2">
         <Card title="Recommended fees"><FeeCards fees={mempool.recommended} /></Card>
@@ -56,7 +56,7 @@ export function Mempool() {
                   <tr key={t.txid}>
                     <td><Hash value={t.txid} to={`/tx/${t.txid}`} shorten={10} copy={false} /> {t.inscriptions > 0 && <Link to={`/tx/${t.txid}`} className="badge red">◈ {t.inscriptions}</Link>}</td>
                     <td className="muted"><TimeAgo time={t.time} /></td>
-                    <td className="r"><Amount sats={t.value} /></td>
+                    <td className="r"><Amount boosts={t.value} /></td>
                     <td className="r">{vbytes(t.vsize)}</td>
                     <td className="r"><FeeRate rate={t.effectiveFeeRate} /></td>
                   </tr>
