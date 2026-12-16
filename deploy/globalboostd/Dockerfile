@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Optional GlobalBoost Core node (globalboostd only, no wallet, no GUI), built from source.
 FROM ubuntu:24.04 AS build
-ARG GLOBALBOOST_REPO=https://github.com/GlobalBoost/GlobalBoost-Y.git
+ARG GLOBALBOOST_REPO=https://bitbucket.org/globalboost/globalboost-y.git
 ARG GLOBALBOOST_REF=25.x
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \

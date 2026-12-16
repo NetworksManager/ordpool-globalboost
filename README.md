@@ -79,7 +79,8 @@ public REST and WebSocket API.
 | `frontend/` | Web interface (React, Vite), dark navy and red GlobalBoost theme |
 | `deploy/` | Caddyfile, example `globalboost.conf`, optional node image |
 | `scripts/regtest/` | Tools that create test inscriptions on a regtest node and verify the index |
-| `.github/workflows/` | CI, container images, server deployment, optional GitHub Pages |
+| `bitbucket-pipelines.yml` | Tests and builds on Bitbucket for every pull request and push to `main`, and the deploy step |
+| `.github/workflows/` | The same for GitHub Actions, plus container images and optional GitHub Pages |
 
 ## Requirements
 
@@ -133,7 +134,7 @@ No node yet? The compose file has an optional node service that builds GlobalBoo
 ### 3. Configure and start the explorer
 
 ```bash
-git clone https://github.com/GlobalBoost/ordpool-globalboost.git
+git clone https://bitbucket.org/globalboost/ordpool-globalboost.git
 cd ordpool-globalboost
 cp .env.example .env
 nano .env     # set SITE_ADDRESS, BSTY_RPC_*, POSTGRES_PASSWORD
@@ -162,34 +163,44 @@ Open https://ordpool.globalboost.ai. Caddy gets and renews the certificate on it
 
 ```bash
 git pull
-docker compose up -d --build     # or: docker compose pull && docker compose up -d
+docker compose up -d --build
 ```
 
 Database changes are applied automatically at start. To rebuild the index from scratch:
 `docker compose down`, `docker volume rm ordpool-globalboost_pgdata`, `docker compose up -d`.
 
-### Using the prebuilt images
+### Images
 
-The CI workflow publishes `ghcr.io/<owner>/ordpool-globalboost-api` and `...-web` on every push to `main`
-and for `v*` tags. Make the packages public on GitHub (Packages → package settings → visibility), or run
-`docker login ghcr.io` on the server. Then `docker compose pull && docker compose up -d` skips the local build.
-Set `API_IMAGE` and `WEB_IMAGE` in `.env` if your GitHub owner is not `globalboost`.
+`docker compose up -d --build` builds the API and web images on the server itself, so no registry is
+needed. They are tagged `ordpool-globalboost-api` and `ordpool-globalboost-web` (`API_IMAGE` and
+`WEB_IMAGE` in `.env`). If you publish images to a registry of your own, put their names there and use
+`docker compose pull && docker compose up -d` instead.
 
-### Automatic deployment from GitHub
+### Deploying from Bitbucket
 
-`.github/workflows/deploy.yml` connects to the server over SSH after CI publishes new images, runs
-`git pull`, `docker compose pull` and `docker compose up -d`. Add these repository secrets
-(Settings → Secrets and variables → Actions):
+`bitbucket-pipelines.yml` tests and builds every pull request and every push to `main`. After a push to
+`main`, press **Run** on the **Deploy to the server** step in Pipelines (or run **custom: deploy**). It
+connects to the server over SSH and runs `git pull --ff-only` and `docker compose up -d --build api web`.
+Set it up once:
 
-| Secret | Value |
+1. **Repository settings → Pipelines → SSH keys**: generate a key pair, add the public key to
+   `~/.ssh/authorized_keys` of a user on the server that can run docker, and fetch the server's host key
+   under **Known hosts**.
+2. **Repository settings → Repository variables**:
+
+| Variable | Value |
 |---|---|
 | `DEPLOY_HOST` | server address |
-| `DEPLOY_USER` | SSH user that can run docker |
-| `DEPLOY_SSH_KEY` | private key for that user (add the public key to `~/.ssh/authorized_keys` on the server) |
+| `DEPLOY_USER` | the SSH user from step 1 |
 | `DEPLOY_PATH` | folder of the clone on the server (default `~/ordpool-globalboost`) |
 | `DEPLOY_PORT` | SSH port (default 22) |
 
-Without `DEPLOY_HOST` the workflow skips itself.
+Without `DEPLOY_HOST` the step does nothing. The clone on the server must pull from this Bitbucket
+repository (`git remote set-url origin https://bitbucket.org/globalboost/ordpool-globalboost.git`).
+
+`.github/workflows/deploy.yml` is the GitHub Actions version. It pulls the images that GitHub CI
+publishes to ghcr.io instead of building them, so set `API_IMAGE` and `WEB_IMAGE` to those names if you
+use it, and give it the key as the `DEPLOY_SSH_KEY` secret.
 
 ### GitHub Pages (front end only)
 

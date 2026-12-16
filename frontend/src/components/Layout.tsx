@@ -103,7 +103,7 @@ export function Layout() {
           <nav className="links" aria-label="Footer">
             <a href="https://globalboo.st" target="_blank" rel="noopener">globalboo.st</a>
             <a href="https://globalboost.ai" target="_blank" rel="noopener">globalboost.ai</a>
-            <a href="https://github.com/GlobalBoost" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://bitbucket.org/globalboost/ordpool-globalboost" target="_blank" rel="noopener">Source</a>
             <Link to="/docs/api">API</Link>
           </nav>
         </div>

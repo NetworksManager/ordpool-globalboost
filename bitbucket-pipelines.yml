@@ -1,0 +1,68 @@
+# Ordpool GlobalBoost on Bitbucket Pipelines.
+#
+# Every pull request and every push to main type-checks, tests and builds the back end and
+# builds the front end, as the test job in .github/workflows/ci.yml does. Nothing here runs a
+# GlobalBoost node or mines.
+#
+# Deploying: after a push to main, press Run on "Deploy to the server" (or run
+# "custom: deploy"). It connects to the server over SSH and runs git pull and
+# docker compose up -d --build. Set it up once (README, "Deploying from Bitbucket"):
+#   Repository settings > Pipelines > SSH keys: a key pair, the public key in the server's
+#     ~/.ssh/authorized_keys, and the server's host key under Known hosts.
+#   Repository settings > Repository variables: DEPLOY_HOST, DEPLOY_USER, and optionally
+#     DEPLOY_PATH (default ~/ordpool-globalboost) and DEPLOY_PORT (default 22).
+# Without DEPLOY_HOST the step does nothing.
+
+image: node:22
+
+clone:
+  depth: 1
+
+definitions:
+  caches:
+    npm-cache:
+      key:
+        files:
+          - backend/package-lock.json
+          - frontend/package-lock.json
+      path: ~/.npm
+
+  steps:
+    - step: &test
+        name: Test and build
+        caches:
+          - npm-cache
+        script:
+          - cd backend
+          - npm ci --no-audit --no-fund
+          - npm run typecheck
+          - npm test
+          - npm run build
+          - cd ../frontend
+          - npm ci --no-audit --no-fund
+          - npm run build
+
+    - step: &deploy
+        name: Deploy to the server
+        image: atlassian/default-image:4
+        deployment: production
+        trigger: manual
+        script:
+          - if [ -z "${DEPLOY_HOST:-}" ]; then echo "DEPLOY_HOST is not set, so there is nothing to deploy."; exit 0; fi
+          - ssh -p "${DEPLOY_PORT:-22}" "${DEPLOY_USER}@${DEPLOY_HOST}" "set -e; cd ${DEPLOY_PATH:-~/ordpool-globalboost}; git pull --ff-only; docker compose up -d --build api web; docker image prune -f"
+
+pipelines:
+  pull-requests:
+    '**':
+      - step: *test
+
+  branches:
+    main:
+      - step: *test
+      - step: *deploy
+
+  custom:
+    deploy:
+      - step:
+          <<: *deploy
+          trigger: automatic
