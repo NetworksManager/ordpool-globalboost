@@ -12,6 +12,10 @@
 #   Repository settings > Repository variables: DEPLOY_HOST, DEPLOY_USER, and optionally
 #     DEPLOY_PATH (default ~/ordpool-globalboost) and DEPLOY_PORT (default 22).
 # Without DEPLOY_HOST the step does nothing.
+#
+# Every push to main and every tag is also copied to gitlab.com/globalboost-group (the
+# "Copy to GitLab" step). If GitLab is unreachable and that step fails, "custom: deploy"
+# still deploys.
 
 image: node:22
 
@@ -51,6 +55,27 @@ definitions:
           - if [ -z "${DEPLOY_HOST:-}" ]; then echo "DEPLOY_HOST is not set, so there is nothing to deploy."; exit 0; fi
           - ssh -p "${DEPLOY_PORT:-22}" "${DEPLOY_USER}@${DEPLOY_HOST}" "set -e; cd ${DEPLOY_PATH:-~/ordpool-globalboost}; git pull --ff-only; docker compose up -d --build api web; docker image prune -f"
 
+    # Copies every branch and tag to GitLab (a backup when Bitbucket is down). It only runs
+    # git push: nothing is built or run. Set up once:
+    #   GitLab: a personal access token with the write_repository scope, from the account
+    #     that owns gitlab.com/globalboost-group.
+    #   Bitbucket: Workspace settings > Workspace variables > GITLAB_TOKEN (Secured).
+    # The project defaults to gitlab.com/globalboost-group/<this repository's name>; a
+    # GITLAB_PROJECT repository variable (group/project) overrides it. Without GITLAB_TOKEN
+    # the step does nothing. GitLab must not run pipelines on the copy: CI/CD is turned off there.
+    - step: &copy-to-gitlab
+        name: Copy to GitLab
+        image: atlassian/default-image:4
+        clone:
+          depth: full
+        script:
+          - if [ -z "${GITLAB_TOKEN:-}" ]; then echo "GITLAB_TOKEN is not set, so nothing is copied to GitLab."; exit 0; fi
+          - PROJECT="${GITLAB_PROJECT:-globalboost-group/$BITBUCKET_REPO_SLUG}"
+          - git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+          - REFS=$(git for-each-ref --format='refs/remotes/origin/%(refname:lstrip=3):refs/heads/%(refname:lstrip=3)' refs/remotes/origin | grep -v ':refs/heads/HEAD$')
+          - echo "Copying $(echo "$REFS" | wc -l) branches and $(git tag | wc -l) tags to gitlab.com/$PROJECT"
+          - git push "https://oauth2:${GITLAB_TOKEN}@gitlab.com/${PROJECT}.git" $REFS --tags
+
 pipelines:
   pull-requests:
     '**':
@@ -58,11 +83,20 @@ pipelines:
 
   branches:
     main:
-      - step: *test
+      - parallel:
+          - step: *test
+          - step: *copy-to-gitlab
       - step: *deploy
+
+  tags:
+    '*':
+      - step: *copy-to-gitlab
 
   custom:
     deploy:
       - step:
           <<: *deploy
           trigger: automatic
+
+    copy-to-gitlab:
+      - step: *copy-to-gitlab
