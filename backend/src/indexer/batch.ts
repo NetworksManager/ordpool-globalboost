@@ -4,6 +4,8 @@
  * inscriptions (new and moved), and runestones. Everything for one batch is
  * written in a single database transaction.
  */
+import { deriveMetadata } from '../lib/derived.js';
+import { derivedValues } from './derive.js';
 import type pg from 'pg';
 import { config } from '../config.js';
 import { bulkInsert } from '../db/bulk.js';
@@ -463,11 +465,13 @@ export class BatchWriter {
         `INSERT INTO inscriptions (id, number, genesis_txid, genesis_height, genesis_index, genesis_time, genesis_fee,
            input_index, content_type, content_encoding, content_length, content_kind, body, body_truncated, metaprotocol,
            metadata, parents, delegate, pointer, rune, flags, brc20, location_txid, location_vout, location_offset,
-           location_height, address, output_value, lost, transfer_count)
+           location_height, address, output_value, lost, transfer_count,
+           meta_json, meta_error, title, event_date, categories, locations, tags, is_news, derived_version)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
            -- An inscription that only delegates shows its delegate's kind of content.
            COALESCE(CASE WHEN $18::text IS NOT NULL AND $9::text IS NULL THEN (SELECT content_kind FROM inscriptions WHERE id = $18::text) END, $12),
-           $13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30)
+           $13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,
+           $31::jsonb,$32,$33,$34::date,$35::text[],$36::text[],$37::text[],$38,$39)
          ON CONFLICT (id) DO NOTHING`,
         [
           ins.id, ins.number, ins.genesisTxid, ins.genesisHeight, ins.genesisIndex, ins.genesisTime, ins.genesisFee,
@@ -475,6 +479,7 @@ export class BatchWriter {
           tooBig, p.metaprotocol, p.metadata, p.parents, p.delegate, p.pointer !== null ? p.pointer.toString() : null, rune,
           p.flags, brc20 ? JSON.stringify(brc20) : null, loc.txid, loc.vout, loc.offset, loc.height, loc.address, loc.value,
           loc.lost, Math.max(0, transfers),
+          ...derivedValues(deriveMetadata(p.metadata, p.metaprotocol, p.contentType)),
         ],
       );
     }

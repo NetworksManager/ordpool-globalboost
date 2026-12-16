@@ -91,7 +91,7 @@ export function FeeHistogram({ histogram }: { histogram: [number, number][] }) {
     <div className="bars">
       {histogram.map(([rate, size]) => (
         <div className="bar-row" key={rate}>
-          <span className="muted">{rate === 0 ? '< 1' : `≥ ${feeRate(rate)}`} sat/vB</span>
+          <span className="muted">{rate === 0 ? '< 1' : `≥ ${feeRate(rate)}`} boost/vB</span>
           <div className="bar" style={{ width: `${Math.max(2, (size / max) * 100)}%`, background: feeColor(rate || 0.5) }} />
           <span className="right mono small">{vbytes(size)}</span>
         </div>

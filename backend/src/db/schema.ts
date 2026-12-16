@@ -176,4 +176,41 @@ CREATE INDEX runestones_height ON runestones (block_height DESC, block_index DES
 CREATE INDEX runestones_rune ON runestones (rune) WHERE rune IS NOT NULL;
 `,
   },
+  {
+    version: 2,
+    name: 'decoded metadata, news, curses and OP_RETURN feed',
+    sql: `
+ALTER TABLE inscriptions
+  ADD COLUMN meta_json        jsonb,
+  ADD COLUMN meta_error       text,
+  ADD COLUMN title            text,
+  ADD COLUMN event_date       date,
+  ADD COLUMN categories       text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN locations        text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN tags             text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN is_news          boolean NOT NULL DEFAULT false,
+  ADD COLUMN derived_version  smallint NOT NULL DEFAULT 0,
+  ADD COLUMN curse            text,
+  ADD COLUMN reinscription    boolean NOT NULL DEFAULT false,
+  ADD COLUMN ord_number       bigint;
+CREATE INDEX inscriptions_derived_pending ON inscriptions (number) WHERE derived_version = 0;
+CREATE INDEX inscriptions_ord_pending ON inscriptions (number) WHERE ord_number IS NULL;
+CREATE UNIQUE INDEX inscriptions_ord_number ON inscriptions (ord_number) WHERE ord_number IS NOT NULL;
+CREATE INDEX inscriptions_news ON inscriptions (number DESC) WHERE is_news;
+CREATE INDEX inscriptions_categories ON inscriptions USING gin (categories);
+CREATE INDEX inscriptions_locations ON inscriptions USING gin (locations);
+CREATE INDEX inscriptions_tags ON inscriptions USING gin (tags);
+CREATE INDEX inscriptions_metaprotocol ON inscriptions (metaprotocol, number DESC) WHERE metaprotocol IS NOT NULL;
+CREATE INDEX inscriptions_title ON inscriptions (lower(title), number DESC) WHERE title IS NOT NULL;
+CREATE INDEX inscriptions_event_date ON inscriptions (event_date, number DESC) WHERE event_date IS NOT NULL;
+CREATE INDEX inscriptions_content_type ON inscriptions (content_type, number DESC);
+CREATE INDEX inscriptions_genesis_time ON inscriptions (genesis_time);
+CREATE INDEX inscriptions_delegate ON inscriptions (delegate) WHERE delegate IS NOT NULL;
+CREATE INDEX inscriptions_curse ON inscriptions (number DESC) WHERE curse IS NOT NULL;
+CREATE INDEX inscription_transfers_outpoint ON inscription_transfers (txid, vout) WHERE txid IS NOT NULL;
+-- OP_RETURN messages for the live feed: not segwit witness commitments (every coinbase has one) and not runestones.
+CREATE INDEX outputs_messages ON outputs (block_height DESC, txid, vout)
+  WHERE script_type = 'nulldata' AND script_hex NOT LIKE '6a24aa21a9ed%' AND script_hex NOT LIKE '6a5d%';
+`,
+  },
 ];

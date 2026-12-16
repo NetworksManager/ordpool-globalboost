@@ -23,7 +23,7 @@ function Io({ io, highlight, isInput }: { io: IoSummary; highlight?: string; isI
         <span className="addr">
           {io.type === 'nulldata' ? <span className="dim">OP_RETURN</span> : <AddressLink address={io.address} />}
         </span>
-        <span className="val"><Amount sats={io.value} unit={false} /></span>
+        <span className="val"><Amount boosts={io.value} unit={false} /></span>
       </div>
       <div className="line tiny dim">
         <span>{addressTypeName(io.type)}</span>
@@ -48,7 +48,7 @@ export function TxRow({ tx, highlight }: { tx: TxSummary; highlight?: string }) 
         <Hash value={tx.txid} to={`/tx/${tx.txid}`} />
         <TxBadges flags={tx.flags} inscriptions={tx.inscriptionsCreated.length} />
         <span className="spacer" />
-        {tx.delta !== undefined && <Amount sats={tx.delta} signed />}
+        {tx.delta !== undefined && <Amount boosts={tx.delta} signed />}
       </div>
       <div className="io">
         <div className="io-col">
@@ -67,14 +67,14 @@ export function TxRow({ tx, highlight }: { tx: TxSummary; highlight?: string }) 
       </div>
       <div className="row small muted">
         {!tx.isCoinbase && <FeeRate rate={tx.feeRate} />}
-        {!tx.isCoinbase && <span>fee <Amount sats={tx.fee} /></span>}
+        {!tx.isCoinbase && <span>fee <Amount boosts={tx.fee} /></span>}
         <span className="spacer" />
         {tx.blockHeight !== null && (
           <span>
             block <Link to={`/block/${tx.blockHeight}`}>{tx.blockHeight.toLocaleString()}</Link> · <TimeAgo time={tx.blockTime} />
           </span>
         )}
-        <span><Amount sats={tx.totalOut} /></span>
+        <span><Amount boosts={tx.totalOut} /></span>
       </div>
     </div>
   );

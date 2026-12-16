@@ -1,10 +1,11 @@
 export const COIN = 100_000_000;
 
 /** Amount in BSTY with up to 8 decimals, trailing zeros trimmed (but at least 2 decimals for readability). */
-export function bsty(sats: number | null | undefined, opts: { decimals?: number } = {}): string {
-  if (sats === null || sats === undefined) return '–';
-  const negative = sats < 0;
-  const abs = Math.abs(sats);
+/** Formats an amount in boosts (1 BSTY = 100,000,000 boosts) as BSTY. */
+export function bsty(boosts: number | null | undefined, opts: { decimals?: number } = {}): string {
+  if (boosts === null || boosts === undefined) return '–';
+  const negative = boosts < 0;
+  const abs = Math.abs(boosts);
   const whole = Math.floor(abs / COIN);
   let frac = String(abs % COIN).padStart(8, '0');
   if (opts.decimals !== undefined) frac = frac.slice(0, opts.decimals);

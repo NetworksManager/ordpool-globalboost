@@ -11,6 +11,7 @@ export type SearchResult =
   | { type: 'inscription'; id: string }
   | { type: 'sat'; id: string }
   | { type: 'rune'; id: string }
+  | { type: 'explore'; id: string }
   | { type: 'none'; id: string };
 
 export async function search(raw: string, ctx: ApiContext): Promise<SearchResult> {
@@ -38,8 +39,14 @@ export async function search(raw: string, ctx: ApiContext): Promise<SearchResult
     }
   }
 
-  // "#123" or "inscription 123" is an inscription number.
-  const num = /^(?:#|inscription\s*#?)(-?\d+)$/i.exec(q);
+  // "#123" or "inscription 123" is this explorer's inscription number. Negative numbers
+  // ("-611", "#-611") and "ord 611" are ord-globalboost's numbers.
+  const ordNum = /^(?:ord\s*[:#]?\s*(-?\d+)|#?\s*(-\d+))$/i.exec(q);
+  if (ordNum) {
+    const r = await one<{ id: string }>('SELECT id FROM inscriptions WHERE ord_number = $1', [Number(ordNum[1] ?? ordNum[2])]);
+    return r ? { type: 'inscription', id: r.id } : { type: 'none', id: q };
+  }
+  const num = /^(?:#|inscription\s*#?)(\d+)$/i.exec(q);
   if (num) {
     const r = await one<{ id: string }>('SELECT id FROM inscriptions WHERE number = $1', [Number(num[1])]);
     return r ? { type: 'inscription', id: r.id } : { type: 'none', id: q };
@@ -69,6 +76,8 @@ export async function search(raw: string, ctx: ApiContext): Promise<SearchResult
     if (r) return { type: 'rune', id: rune };
   }
 
+  // Anything else is a text search across titles, metaprotocols and metadata.
+  if (q.length >= 2) return { type: 'explore', id: q };
   return { type: 'none', id: q };
 }
 

@@ -76,7 +76,7 @@ function InputItem({ v, envelopes }: { v: any; envelopes: Envelope[] }) {
     <div className={`io-item ${v.inscriptions?.length ? 'highlight' : ''}`}>
       <div className="line">
         <span className="addr">{p ? <AddressLink address={p.address} /> : <span className="dim">unknown previous output</span>}</span>
-        <span className="val">{p ? <Amount sats={p.value} unit={false} /> : '–'}</span>
+        <span className="val">{p ? <Amount boosts={p.value} unit={false} /> : '–'}</span>
       </div>
       <div className="line tiny dim">
         <span>{p ? addressTypeName(p.type) : ''}</span>
@@ -106,7 +106,7 @@ function OutputItem({ o }: { o: any }) {
     <div className={`io-item ${o.inscriptions?.length ? 'highlight' : ''}`}>
       <div className="line">
         <span className="addr">{o.type === 'nulldata' ? <span className="mono">OP_RETURN</span> : <AddressLink address={o.address} />}</span>
-        <span className="val"><Amount sats={o.value} unit={false} /></span>
+        <span className="val"><Amount boosts={o.value} unit={false} /></span>
       </div>
       <div className="line tiny dim">
         <span>#{o.n} · {addressTypeName(o.type)}</span>
@@ -182,9 +182,9 @@ export function TxPage() {
           <KV rows={[
             ['Status', s.confirmed ? <span key="s">Block <Link to={`/block/${s.blockHeight}`}>{s.blockHeight.toLocaleString()}</Link></span> : <span key="s" className="amber">In the mempool</span>],
             ['Time', s.confirmed ? <span key="t">{dateTime(s.blockTime)} (<TimeAgo time={s.blockTime} />)</span> : s.firstSeen ? <span key="t">first seen <TimeAgo time={s.firstSeen} /></span> : '–'],
-            ['Fee', tx.fee !== null ? <Amount key="f" sats={tx.fee} /> : tx.isCoinbase ? 'none (coinbase)' : '–'],
+            ['Fee', tx.fee !== null ? <Amount key="f" boosts={tx.fee} /> : tx.isCoinbase ? 'none (coinbase)' : '–'],
             ['Fee rate', tx.feeRate !== null ? <FeeRate key="r" rate={tx.feeRate} /> : '–'],
-            ['Total output', <Amount key="o" sats={tx.totalOut} />],
+            ['Total output', <Amount key="o" boosts={tx.totalOut} />],
           ]} />
         </Card>
         <Card title="Technical">

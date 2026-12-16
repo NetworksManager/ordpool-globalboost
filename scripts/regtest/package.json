@@ -2,14 +2,18 @@
   "name": "@ordpool-globalboost/regtest-tools",
   "version": "1.0.0",
   "private": true,
-  "description": "Creates test inscriptions, transfers and runestones on a GlobalBoost regtest node",
+  "description": "Creates test inscriptions, transfers, runestones and news feed data on a GlobalBoost regtest node",
   "type": "module",
   "scripts": {
-    "seed": "tsx seed.ts"
+    "seed": "tsx seed.ts",
+    "news": "node news.mjs all"
   },
   "dependencies": {
+    "@scure/base": "^2.5.1",
+    "@scure/btc-signer": "^2.5.0",
     "bitcoinjs-lib": "^6.1.10",
     "ecpair": "^2.1.0",
+    "micro-ordinals": "^0.4.0",
     "tiny-secp256k1": "^2.2.5",
     "tsx": "^4.23.15"
   }

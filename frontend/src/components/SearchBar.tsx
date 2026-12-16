@@ -4,7 +4,8 @@ import { api } from '../lib/api';
 import { SearchIcon } from './ui';
 
 interface SearchResult {
-  type: 'block' | 'tx' | 'address' | 'inscription' | 'sat' | 'rune' | 'none';
+  // "sat" is the API's (ord-compatible) name for a boost.
+  type: 'block' | 'tx' | 'address' | 'inscription' | 'sat' | 'rune' | 'explore' | 'none';
   id: string;
 }
 
@@ -14,8 +15,9 @@ export function routeFor(r: SearchResult): string | null {
     case 'tx': return `/tx/${r.id}`;
     case 'address': return `/address/${r.id}`;
     case 'inscription': return `/inscription/${r.id}`;
-    case 'sat': return `/sat/${r.id}`;
+    case 'sat': return `/boost/${r.id}`;
     case 'rune': return `/rune/${r.id}`;
+    case 'explore': return `/explore?q=${encodeURIComponent(r.id)}`;
     default: return null;
   }
 }
@@ -55,7 +57,7 @@ export function SearchBar({ big = false, autoFocus = false }: { big?: boolean; a
             setQ(e.target.value);
             setMsg(null);
           }}
-          placeholder="Search txid, address, block, inscription id or #number"
+          placeholder="Search txid, address, block, inscription, -611, or any word"
           aria-label="Search"
           autoFocus={autoFocus}
           spellCheck={false}

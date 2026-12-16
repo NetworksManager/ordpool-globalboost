@@ -9,12 +9,17 @@ interface LiveState {
   connected: boolean;
   /** Increases every time a new block arrives; pages use it to refresh. */
   blockTick: number;
+  /**
+   * Increases when a news inscription or OP_RETURN message enters the mempool, when a
+   * block arrives, and on every fallback poll; the live feed reloads on it.
+   */
+  feedTick: number;
 }
 
-const LiveContext = createContext<LiveState>({ blocks: [], mempool: null, recent: [], connected: false, blockTick: 0 });
+const LiveContext = createContext<LiveState>({ blocks: [], mempool: null, recent: [], connected: false, blockTick: 0, feedTick: 0 });
 
 export function LiveProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<LiveState>({ blocks: [], mempool: null, recent: [], connected: false, blockTick: 0 });
+  const [state, setState] = useState<LiveState>({ blocks: [], mempool: null, recent: [], connected: false, blockTick: 0, feedTick: 0 });
 
   useEffect(() => {
     let ws: WebSocket | null = null;
@@ -36,6 +41,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
           mempool,
           recent,
           blockTick: s.blocks[0]?.height !== blocks[0]?.height ? s.blockTick + 1 : s.blockTick,
+          feedTick: s.feedTick + 1,
         }));
       } catch {
         /* keep last data */
@@ -59,11 +65,12 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       ws.onmessage = (ev) => {
         const msg = JSON.parse(ev.data);
         if (msg.type === 'blocks') {
-          setState((s) => ({
-            ...s,
-            blocks: msg.blocks,
-            blockTick: s.blocks.length && s.blocks[0]?.hash !== msg.blocks[0]?.hash ? s.blockTick + 1 : s.blockTick,
-          }));
+          setState((s) => {
+            const changed = s.blocks.length > 0 && s.blocks[0]?.hash !== msg.blocks[0]?.hash;
+            return { ...s, blocks: msg.blocks, blockTick: changed ? s.blockTick + 1 : s.blockTick, feedTick: changed ? s.feedTick + 1 : s.feedTick };
+          });
+        } else if (msg.type === 'feed') {
+          setState((s) => ({ ...s, feedTick: s.feedTick + 1 }));
         } else if (msg.type === 'mempool') {
           setState((s) => ({ ...s, mempool: msg.mempool, recent: msg.recent ?? s.recent }));
         }

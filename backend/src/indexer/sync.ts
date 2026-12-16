@@ -1,3 +1,4 @@
+import { assignOrdNumbers, backfillAll } from './derive.js';
 import { EventEmitter } from 'node:events';
 import { config } from '../config.js';
 import { pool, one, getMeta, setMeta, withTransaction } from '../db/index.js';
@@ -45,6 +46,7 @@ export class Indexer extends EventEmitter {
       throw new Error('Another indexer is already running against this database');
     }
     await this.checkChain();
+    await backfillAll(this.status.chain ?? 'main');
     void this.loop();
   }
 
@@ -194,6 +196,7 @@ export class Indexer extends EventEmitter {
       for (const b of batch) writer.addBlock(b, prevouts);
       const last = batch[batch.length - 1];
       await writer.flush(last.height, last.hash);
+      await assignOrdNumbers(client, chain);
       await client.query('SELECT pg_notify($1, $2)', ['ordpool_block', String(last.height)]);
     });
     return true;

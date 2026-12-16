@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { SearchBar } from './SearchBar';
 import { useLive } from '../lib/live';
 import { useApi } from '../lib/hooks';
+import { ECOSYSTEM, type EcoLink } from '../lib/links';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -10,11 +11,60 @@ const NAV = [
   ['/', 'Dashboard'],
   ['/blocks', 'Blocks'],
   ['/mempool', 'Mempool'],
-  ['/inscriptions', 'Inscriptions'],
+  ['/explore', 'Explore'],
+  ['/news', 'Live news'],
+  ['/inscribe', 'Inscribe'],
   ['/tokens', 'Tokens'],
   ['/stats', 'Stats'],
-  ['/docs/api', 'API'],
 ] as const;
+
+/** An ecosystem link: a router link for pages of this explorer, a new tab for other sites. */
+export function EcoAnchor({ link, children, className }: { link: EcoLink; children?: React.ReactNode; className?: string }) {
+  if (link.internal) return <Link to={link.href} className={className}>{children ?? link.label}</Link>;
+  return <a href={link.href} target="_blank" rel="noopener" className={className}>{children ?? link.label}</a>;
+}
+
+function EcosystemMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+  return (
+    <div className="eco-menu" ref={ref}>
+      <button className={`eco-btn ${open ? 'open' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="true">
+        Ecosystem <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="eco-panel" role="menu">
+          {ECOSYSTEM.map((g) => (
+            <div key={g.title} className="eco-col">
+              <div className="eco-title">{g.title}</div>
+              {g.links.map((l) => (
+                <EcoAnchor key={l.label} link={l} className="eco-link">
+                  <span>{l.label}{!l.internal && <span className="ext" aria-hidden="true"> ↗</span>}</span>
+                  <span className="eco-desc">{l.description}</span>
+                </EcoAnchor>
+              ))}
+            </div>
+          ))}
+          <div className="eco-foot"><Link to="/ecosystem">All tools and links ›</Link></div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 interface Status {
   chain: string | null;
@@ -79,6 +129,7 @@ export function Layout() {
                 {label}
               </NavLink>
             ))}
+            <EcosystemMenu />
           </nav>
           <div className="header-search">
             <SearchBar />
@@ -91,21 +142,25 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="footer">
-        <div className="container footer-inner">
-          <Link to="/" className="brand">
-            <img src={`${BASE}logo-64.png`} alt="" width="28" height="28" />
-            <span className="brand-name" style={{ fontSize: 15 }}>
-              Ordpool <span>GlobalBoost</span>
-            </span>
-          </Link>
-          <span className="tagline">Ownership · Liberty · Privacy</span>
-          <span className="spacer" />
-          <nav className="links" aria-label="Footer">
-            <a href="https://globalboo.st" target="_blank" rel="noopener">globalboo.st</a>
-            <a href="https://globalboost.ai" target="_blank" rel="noopener">globalboost.ai</a>
-            <a href="https://bitbucket.org/globalboost/ordpool-globalboost" target="_blank" rel="noopener">Source</a>
-            <Link to="/docs/api">API</Link>
-          </nav>
+        <div className="container">
+          <div className="footer-grid">
+            <div className="footer-brand">
+              <Link to="/" className="brand">
+                <img src={`${BASE}logo-64.png`} alt="" width="28" height="28" />
+                <span className="brand-name" style={{ fontSize: 15 }}>
+                  Ordpool <span>GlobalBoost</span>
+                </span>
+              </Link>
+              <span className="tagline">Ownership · Liberty · Privacy</span>
+              <span className="small dim">Amounts are in BSTY; 1 BSTY = 100,000,000 boosts. Fee rates are in boost/vB.</span>
+            </div>
+            {ECOSYSTEM.map((g) => (
+              <nav key={g.title} className="footer-col" aria-label={g.title}>
+                <div className="footer-title">{g.title}</div>
+                {g.links.map((l) => <EcoAnchor key={l.label} link={l} />)}
+              </nav>
+            ))}
+          </div>
         </div>
       </footer>
     </>

@@ -57,7 +57,7 @@ function History({ address }: { address: string }) {
             <Hash value={m.txid} to={`/tx/${m.txid}`} />
             <Badge tone="amber">unconfirmed</Badge>
             <span className="spacer" />
-            <Amount sats={m.received - m.sent} signed />
+            <Amount boosts={m.received - m.sent} signed />
           </div>
           <div className="small muted">seen <TimeAgo time={m.time} /></div>
         </div>
@@ -97,7 +97,7 @@ function UtxoList({ address }: { address: string }) {
   if (data.total === 0) return <div className="center-msg">No unspent outputs.</div>;
   return (
     <>
-      <div className="muted small" style={{ marginBottom: 10 }}>{num(data.total)} unspent outputs worth <Amount sats={data.totalValue} /></div>
+      <div className="muted small" style={{ marginBottom: 10 }}>{num(data.total)} unspent outputs worth <Amount boosts={data.totalValue} /></div>
       <div className="table-wrap">
         <table className="table">
           <thead><tr><th>Output</th><th className="r">Value</th><th className="r">Confirmations</th><th>Holds</th></tr></thead>
@@ -105,7 +105,7 @@ function UtxoList({ address }: { address: string }) {
             {data.utxos.map((u) => (
               <tr key={`${u.txid}:${u.vout}`}>
                 <td><Link to={`/tx/${u.txid}`} className="mono">{u.txid.slice(0, 12)}…:{u.vout}</Link> {u.coinbase && <Badge tone={u.mature ? 'navy' : 'amber'}>{u.mature ? 'coinbase' : 'immature'}</Badge>}</td>
-                <td className="r"><Amount sats={u.value} /></td>
+                <td className="r"><Amount boosts={u.value} /></td>
                 <td className="r">{num(u.confirmations)}</td>
                 <td>{u.inscriptions.length ? u.inscriptions.map((i) => <Link key={i.id} to={`/inscription/${i.id}`} className="badge red" style={{ marginRight: 4 }}>◈ #{i.number}</Link>) : <span className="dim">–</span>}</td>
               </tr>

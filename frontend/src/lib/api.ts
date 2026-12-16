@@ -111,6 +111,71 @@ export interface InscriptionCard {
   outputValue: number | null;
   address?: string;
   brc20: Brc20 | null;
+  title?: string | null;
+  metaprotocol?: string | null;
+  /** ord-globalboost's number (cursed inscriptions are negative before the jubilee). */
+  ordNumber?: number | null;
+  isNews?: boolean;
+  charms?: Charm[];
+}
+
+export interface Charm {
+  name: string;
+  icon: string;
+}
+
+export interface NewsEvent {
+  title: string | null;
+  category: string | null;
+  location: string | null;
+  summary: string | null;
+  date: string | null;
+  link: string | null;
+  image: string | null;
+}
+
+export interface NewsItem {
+  id: string;
+  number: number | null;
+  ordNumber: number | null;
+  confirmed: boolean;
+  title: string | null;
+  date: string | null;
+  timezone: string | null;
+  notes: string | null;
+  events: NewsEvent[];
+  categories: string[];
+  locations: string[];
+  metaprotocol: string | null;
+  contentType: string | null;
+  contentLength: number;
+  kind: ContentKind | null;
+  genesis: { txid: string; height: number | null; time: number; fee: number | null };
+  address: string | null;
+  outputValue: number | null;
+  charms: Charm[];
+}
+
+export interface OpReturnItem {
+  txid: string;
+  vout: number;
+  height: number | null;
+  time: number;
+  value: number;
+  confirmed: boolean;
+  scriptHex: string;
+  pushes: string[];
+  text: string | null;
+  protocol: string | null;
+}
+
+export interface Paged<T> {
+  total: number;
+  page: number;
+  limit: number;
+  pending: T[];
+  items: T[];
+  filters?: Record<string, string | string[]>;
 }
 
 export type ContentKind = 'image' | 'text' | 'html' | 'svg' | 'json' | 'audio' | 'video' | 'model' | 'pdf' | 'other';

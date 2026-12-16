@@ -3,47 +3,54 @@ import { query, one } from '../../db/index.js';
 import { ensureInscriptionSat, satInfo } from '../../indexer/sat.js';
 import { inscriptionCard } from './address.js';
 import { chainName, notFound, badRequest, intParam, RE_INSCRIPTION_ID, RE_INT } from '../context.js';
+import { buildFilters, orderBy, basicCharms, type FilterQuery } from '../filters.js';
+import { charms, charmList, teleburnAddress } from '../../lib/derived.js';
+import type { ChainName } from '../../lib/chain.js';
 
-const KINDS = new Set(['image', 'text', 'html', 'svg', 'json', 'audio', 'video', 'model', 'pdf', 'other']);
-const CARD_COLUMNS = 'id, number, content_type, content_kind, content_length, genesis_height, genesis_time, location_txid, location_vout, location_offset, output_value, address, brc20';
+export const CARD_COLUMNS = `id, number, content_type, content_kind, content_length, genesis_height, genesis_time, location_txid, location_vout,
+  location_offset, output_value, address, brc20, title, metaprotocol, ord_number, curse, reinscription, lost, is_news`;
+
+/** Inscription cards with the charms that can be shown without the boost number. */
+export function cards(rows: any[], chain: ChainName) {
+  return rows.map((r) => ({ ...inscriptionCard(r), charms: basicCharms(r, chain) }));
+}
 
 // Everything except the body, which can be large.
 const DETAIL_COLUMNS = `id, number, genesis_txid, genesis_height, genesis_index, genesis_time, genesis_fee, input_index,
   content_type, content_encoding, content_length, content_kind, body IS NOT NULL AS has_body, body_truncated, metaprotocol,
   metadata, parents, delegate, pointer, rune, flags, brc20, location_txid, location_vout, location_offset, location_height,
-  address, output_value, lost, sat, transfer_count`;
+  address, output_value, lost, sat, transfer_count, meta_json, meta_error, title, event_date::text AS event_date, categories,
+  locations, tags, is_news, curse, reinscription, ord_number`;
 
+/**
+ * Finds an inscription by id, by this explorer's number (0, 1, 2...), or by
+ * ord's number: negative numbers, and "ord:<n>", are ord-globalboost numbers
+ * (cursed inscriptions count down from -1 there).
+ */
 export async function findInscription(idOrNumber: string) {
   if (RE_INSCRIPTION_ID.test(idOrNumber)) return one(`SELECT ${DETAIL_COLUMNS} FROM inscriptions WHERE id = $1`, [idOrNumber.toLowerCase()]);
-  if (/^-?\d+$/.test(idOrNumber)) return one(`SELECT ${DETAIL_COLUMNS} FROM inscriptions WHERE number = $1`, [Number(idOrNumber)]);
+  const ord = /^ord:(-?\d+)$/i.exec(idOrNumber);
+  if (ord) return one(`SELECT ${DETAIL_COLUMNS} FROM inscriptions WHERE ord_number = $1`, [Number(ord[1])]);
+  if (/^-\d+$/.test(idOrNumber)) return one(`SELECT ${DETAIL_COLUMNS} FROM inscriptions WHERE ord_number = $1`, [Number(idOrNumber)]);
+  if (/^\d+$/.test(idOrNumber)) return one(`SELECT ${DETAIL_COLUMNS} FROM inscriptions WHERE number = $1`, [Number(idOrNumber)]);
   throw badRequest('Inscription id must look like <txid>i<index>, or be an inscription number');
 }
 
 export default async function inscriptionRoutes(app: FastifyInstance) {
   app.get('/api/v1/inscriptions', async (req) => {
-    const q = req.query as { page?: string; limit?: string; kind?: string; order?: string; brc20?: string };
+    const q = req.query as FilterQuery;
     const limit = intParam(q.limit, 48, 1, 200);
     const page = intParam(q.page, 0);
-    const where: string[] = [];
-    const params: unknown[] = [];
-    if (q.kind) {
-      if (!KINDS.has(q.kind)) throw badRequest(`kind must be one of ${[...KINDS].join(', ')}`);
-      params.push(q.kind);
-      where.push(`content_kind = $${params.length}`);
-    }
-    if (q.brc20 === '1' || q.brc20 === 'true') where.push('brc20 IS NOT NULL');
-    const order = q.order === 'asc' ? 'ASC' : 'DESC';
-    params.push(limit, page * limit);
+    const chain = await chainName();
+    const f = buildFilters(q, chain);
+    const whereSql = f.where.length ? 'WHERE ' + f.where.join(' AND ') : '';
     const rows = await query(
-      `SELECT ${CARD_COLUMNS} FROM inscriptions ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-        ORDER BY number ${order} LIMIT $${params.length - 1} OFFSET $${params.length}`,
-      params,
+      `SELECT ${CARD_COLUMNS} FROM inscriptions ${whereSql}
+        ORDER BY ${orderBy(q)} LIMIT $${f.params.length + 1} OFFSET $${f.params.length + 2}`,
+      [...f.params, limit, page * limit],
     );
-    const total = await one<{ n: number }>(
-      `SELECT count(*)::int AS n FROM inscriptions ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`,
-      params.slice(0, params.length - 2),
-    );
-    return { total: total?.n ?? 0, page, limit, inscriptions: rows.map(inscriptionCard) };
+    const total = await one<{ n: number }>(`SELECT count(*)::int AS n FROM inscriptions ${whereSql}`, f.params);
+    return { total: total?.n ?? 0, page, limit, filters: f.applied, inscriptions: cards(rows, chain) };
   });
 
   app.get('/api/v1/inscription/:id', async (req) => {
@@ -64,6 +71,22 @@ export default async function inscriptionRoutes(app: FastifyInstance) {
       : [];
     const parentNumbers = new Map(parents.map((p) => [p.id, p.number]));
     const tip = await one<{ height: number }>('SELECT max(height) AS height FROM blocks');
+    // An inscription sent to an OP_RETURN output is burned.
+    const burned = !r.lost && r.location_txid
+      ? !!(await one(`SELECT 1 FROM outputs WHERE txid = $1 AND vout = $2 AND script_type = 'nulldata'`, [r.location_txid, r.location_vout]))
+      : false;
+    const charmNames = charms({
+      curse: r.curse ?? null,
+      reinscription: !!r.reinscription,
+      genesisHeight: r.genesis_height,
+      chain,
+      lost: r.lost,
+      burned,
+      boost: sat,
+      rarity: info?.rarity ?? null,
+      boostHeight: info?.height ?? null,
+    });
+    const delegates = await one<{ n: number }>('SELECT count(*)::int AS n FROM inscriptions WHERE delegate = $1', [r.id]);
     return {
       id: r.id,
       number: r.number,
@@ -80,8 +103,25 @@ export default async function inscriptionRoutes(app: FastifyInstance) {
       outputValue: r.output_value,
       sat,
       satInfo: info,
+      // No "boost" twin of "sat": the GlobalBoost Wallet reads "sat" with a serde alias named "boost",
+      // and a response carrying both names fails there as a duplicate field.
+      ordNumber: r.ord_number === null ? null : Number(r.ord_number),
+      curse: r.curse ?? null,
+      charms: charmList(charmNames),
+      teleburn: { ethereum: teleburnAddress(r.id) },
       metaprotocol: r.metaprotocol,
       metadataHex: r.metadata ? Buffer.from(r.metadata).toString('hex') : null,
+      metadataBytes: r.metadata ? r.metadata.length : 0,
+      metadata: r.meta_json ?? null,
+      metadataError: r.meta_error ?? null,
+      title: r.title ?? null,
+      date: r.event_date ?? null,
+      categories: r.categories ?? [],
+      locations: r.locations ?? [],
+      tags: r.tags ?? [],
+      isNews: !!r.is_news,
+      burned,
+      delegatedBy: delegates?.n ?? 0,
       parents: r.parents.map((p: string) => ({ id: p, number: parentNumbers.get(p) ?? null })),
       children,
       delegate: r.delegate,
@@ -122,14 +162,14 @@ export default async function inscriptionRoutes(app: FastifyInstance) {
     const q = req.query as { limit?: string };
     const limit = intParam(q.limit, 12, 1, 60);
     const rows = await query(`SELECT ${CARD_COLUMNS} FROM inscriptions ORDER BY number DESC LIMIT $1`, [limit]);
-    return rows.map(inscriptionCard);
+    return cards(rows, await chainName());
   });
 
   app.get('/api/v1/block/:height/inscriptions', async (req) => {
     const { height } = req.params as { height: string };
     if (!RE_INT.test(height)) throw badRequest('Use a block height');
     const rows = await query(`SELECT ${CARD_COLUMNS} FROM inscriptions WHERE genesis_height = $1 ORDER BY number LIMIT 500`, [Number(height)]);
-    return rows.map(inscriptionCard);
+    return cards(rows, await chainName());
   });
 
   app.get('/api/v1/sat/:sat', async (req) => {

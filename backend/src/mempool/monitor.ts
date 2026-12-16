@@ -3,6 +3,7 @@
  * transaction, decoded inputs and outputs for address pages, projected blocks
  * for the fee-rate strip, and recommended fees.
  */
+import { deriveMetadata, type DerivedMetadata } from '../lib/derived.js';
 import { EventEmitter } from 'node:events';
 import { config } from '../config.js';
 import { pool } from '../db/index.js';
@@ -42,6 +43,21 @@ export interface DecodedMempoolTx {
   vout: { value: number; address: string | null; type: string }[];
   inscriptions: number;
   runestone: boolean;
+  /** OP_RETURN outputs (other than runestones), for the live feed. */
+  opReturns: { vout: number; scriptHex: string; value: number }[];
+  /** Unconfirmed inscriptions that carry metadata or a metaprotocol, for the live feed. */
+  pending: PendingInscription[];
+}
+
+export interface PendingInscription {
+  id: string;
+  txid: string;
+  contentType: string | null;
+  contentLength: number;
+  metaprotocol: string | null;
+  derived: DerivedMetadata;
+  /** Receiving address: the output the inscription lands on (first output for a plain reveal). */
+  address: string | null;
 }
 
 export interface ProjectedBlock {
@@ -170,10 +186,27 @@ export class MempoolMonitor extends EventEmitter {
     for (const tx of fresh) tx.vout.forEach((o) => outs.set(`${tx.txid}:${o.n}`, { value: toSats(o.value), address: outputAddress(o.scriptPubKey) }));
     for (const d of this.decoded.values()) d.vout.forEach((o, n) => outs.set(`${d.txid}:${n}`, o));
 
+    let feedChanged = false;
     for (const tx of fresh) {
-      const inscriptions = tx.vin.some((v) => witnessMayHaveEnvelope(v.txinwitness))
-        ? parseInscriptions(tx.vin.map((v) => v.txinwitness)).length
-        : 0;
+      const parsed = tx.vin.some((v) => witnessMayHaveEnvelope(v.txinwitness)) ? parseInscriptions(tx.vin.map((v) => v.txinwitness)) : [];
+      const inscriptions = parsed.length;
+      const pending: PendingInscription[] = [];
+      parsed.forEach((p, k) => {
+        if (!p.metadata && !p.metaprotocol) return;
+        pending.push({
+          id: `${tx.txid}i${k}`,
+          txid: tx.txid,
+          contentType: p.contentType,
+          contentLength: p.body?.length ?? 0,
+          metaprotocol: p.metaprotocol,
+          derived: deriveMetadata(p.metadata, p.metaprotocol, p.contentType),
+          address: tx.vout[0] ? outputAddress(tx.vout[0].scriptPubKey) : null,
+        });
+      });
+      const opReturns = tx.vout
+        .filter((o) => o.scriptPubKey.type === 'nulldata' && !o.scriptPubKey.hex.startsWith('6a5d'))
+        .map((o) => ({ vout: o.n, scriptHex: o.scriptPubKey.hex, value: toSats(o.value) }));
+      if (opReturns.length || pending.some((x) => x.derived.isNews)) feedChanged = true;
       this.decoded.set(tx.txid, {
         txid: tx.txid,
         vin: tx.vin
@@ -185,8 +218,11 @@ export class MempoolMonitor extends EventEmitter {
         vout: tx.vout.map((o) => ({ value: toSats(o.value), address: outputAddress(o.scriptPubKey), type: o.scriptPubKey.type })),
         inscriptions,
         runestone: tx.vout.some((o) => o.scriptPubKey.hex.startsWith('6a5d')),
+        opReturns,
+        pending,
       });
     }
+    if (feedChanged) this.emit('feed');
   }
 
   private buildSummary(minFeeBstyPerKvB: number): MempoolSummary {
@@ -274,6 +310,38 @@ export class MempoolMonitor extends EventEmitter {
   spenderOf(txid: string, vout: number): string | null {
     for (const d of this.decoded.values()) if (d.vin.some((i) => i.txid === txid && i.vout === vout)) return d.txid;
     return null;
+  }
+
+  /** Unconfirmed outputs paying to an address that no other mempool transaction spends. */
+  utxosFor(address: string): { txid: string; vout: number; value: number; time: number }[] {
+    const spent = new Set<string>();
+    for (const d of this.decoded.values()) for (const i of d.vin) spent.add(`${i.txid}:${i.vout}`);
+    const out: { txid: string; vout: number; value: number; time: number }[] = [];
+    for (const d of this.decoded.values()) {
+      d.vout.forEach((o, n) => {
+        if (o.address === address && !spent.has(`${d.txid}:${n}`)) out.push({ txid: d.txid, vout: n, value: o.value, time: this.entries.get(d.txid)?.time ?? 0 });
+      });
+    }
+    return out.sort((a, b) => b.time - a.time);
+  }
+
+  /** Confirmed outputs that a mempool transaction already spends. */
+  isSpentInMempool(txid: string, vout: number): boolean {
+    return this.spenderOf(txid, vout) !== null;
+  }
+
+  /** Unconfirmed OP_RETURN outputs and metadata inscriptions for the live feed, newest first. */
+  feed(): { opReturns: (DecodedMempoolTx['opReturns'][number] & { txid: string; time: number })[]; inscriptions: (PendingInscription & { time: number })[] } {
+    const opReturns: (DecodedMempoolTx['opReturns'][number] & { txid: string; time: number })[] = [];
+    const inscriptions: (PendingInscription & { time: number })[] = [];
+    for (const d of this.decoded.values()) {
+      const time = this.entries.get(d.txid)?.time ?? 0;
+      for (const o of d.opReturns) opReturns.push({ ...o, txid: d.txid, time });
+      for (const p of d.pending) inscriptions.push({ ...p, time });
+    }
+    opReturns.sort((a, b) => b.time - a.time);
+    inscriptions.sort((a, b) => b.time - a.time);
+    return { opReturns, inscriptions };
   }
 
   recent(limit = 10): (MempoolEntry & { value: number; inscriptions: number })[] {

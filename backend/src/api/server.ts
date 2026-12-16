@@ -13,6 +13,7 @@ import inscriptionRoutes from './routes/inscriptions.js';
 import contentRoutes from './routes/content.js';
 import networkRoutes from './routes/network.js';
 import searchRoutes from './routes/search.js';
+import exploreRoutes from './routes/explore.js';
 import { registerWebsocket } from './ws.js';
 
 export async function buildServer(ctx: ApiContext, onBlock: (cb: () => void) => void) {
@@ -26,7 +27,8 @@ export async function buildServer(ctx: ApiContext, onBlock: (cb: () => void) => 
   const origins = config.api.corsOrigins.split(',').map((s) => s.trim()).filter(Boolean);
   await app.register(cors, {
     origin: origins.includes('*') ? true : origins,
-    methods: ['GET', 'HEAD', 'OPTIONS'],
+    // POST is only used by /api/v1/tx (broadcasting a signed transaction).
+    methods: ['GET', 'HEAD', 'OPTIONS', 'POST'],
   });
   if (config.api.rateLimitPerMinute > 0) {
     await app.register(rateLimit, {
@@ -66,6 +68,7 @@ export async function buildServer(ctx: ApiContext, onBlock: (cb: () => void) => 
     await contentRoutes(scope);
     await networkRoutes(scope, ctx);
     await searchRoutes(scope, ctx);
+    await exploreRoutes(scope, ctx);
     registerWebsocket(scope, ctx, onBlock);
   });
 

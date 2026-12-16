@@ -70,7 +70,7 @@ export function StatsPage() {
               <KV rows={[
                 ['Network', <Badge key="n" tone={s.chain === 'main' ? 'green' : 'amber'}>{s.chain === 'main' ? 'mainnet' : s.chain}</Badge>],
                 ['Blocks (node / indexed)', `${num(s.blocks)} / ${num(s.indexedHeight)}`],
-                ['Block reward', s.currentSubsidy !== null ? <Amount key="r" sats={s.currentSubsidy} /> : '–'],
+                ['Block reward', s.currentSubsidy !== null ? <Amount key="r" boosts={s.currentSubsidy} /> : '–'],
                 ['Next halving', s.nextHalving ? `block ${num(s.nextHalving.height)} (${num(s.nextHalving.blocksLeft)} blocks, about ${duration(s.nextHalving.blocksLeft * 600)})` : '–'],
                 ['SegWit', s.segwitActive ? 'active' : s.segwitActive === false ? 'not active' : '–'],
                 ['Taproot', s.taprootActive ? 'active' : s.taprootStatus ?? '–'],
@@ -105,7 +105,7 @@ export function StatsPage() {
                     <td className="muted">{i + 1}</td>
                     <td><AddressLink address={r.address} shorten={14} /></td>
                     <td className="muted small">{r.typeName}</td>
-                    <td className="r"><Amount sats={r.balance} /></td>
+                    <td className="r"><Amount boosts={r.balance} /></td>
                     <td className="r">{num(r.txCount)}</td>
                   </tr>
                 ))}
