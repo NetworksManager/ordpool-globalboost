@@ -1,0 +1,48 @@
+name: Mirror to Bitbucket and GitLab
+
+# GitHub is the source of truth. This copies main and the tags to the Bitbucket
+# and GitLab repositories after every push. It only ever fast-forwards: if a copy
+# has commits GitHub does not have, the push is refused and the job fails.
+# Setup (tokens and secrets): docs/MIRRORING.md. Without a token for a host,
+# that host is skipped.
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Push to the copies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Always main, also when a tag started the run.
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bitbucket
+        env:
+          TOKEN: ${{ secrets.BITBUCKET_MIRROR_TOKEN }}
+          REPO: ${{ vars.BITBUCKET_MIRROR_REPO || 'globalboost/ordpool-globalboost' }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "BITBUCKET_MIRROR_TOKEN is not set; skipping Bitbucket."; exit 0; fi
+          git push "https://x-token-auth:${TOKEN}@bitbucket.org/${REPO}.git" HEAD:refs/heads/main --tags
+          echo "Pushed main and tags to bitbucket.org/${REPO}"
+      - name: GitLab
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITLAB_MIRROR_TOKEN }}
+          REPO: ${{ vars.GITLAB_MIRROR_REPO || 'globalboost-group/ordpool-globalboost' }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "GITLAB_MIRROR_TOKEN is not set; skipping GitLab."; exit 0; fi
+          git push "https://oauth2:${TOKEN}@gitlab.com/${REPO}.git" HEAD:refs/heads/main --tags
+          echo "Pushed main and tags to gitlab.com/${REPO}"
