@@ -1,4 +1,6 @@
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { ImageResizer, VideoPrep } from '../components/MediaPrep';
+import { isImageType } from '../lib/imageResize';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Card, Copy, ErrorBox, Badge, Boosts, Amount } from '../components/ui';
 import { useApi, useTitle } from '../lib/hooks';
@@ -336,7 +338,7 @@ export function InscribePage() {
                 </>
               )}
               {contentMode === 'file' && (
-                <Field wide label="File" error={errors.body} hint={file ? `${file.name} · ${bytes(file.bytes.length)}` : `Up to ${bytes(MAX_BODY)}.`}>
+                <Field wide label="File" error={errors.body} hint={file ? `${file.name} · ${bytes(file.bytes.length)}` : `Up to ${bytes(MAX_BODY)}. Larger pictures can be resized here; videos with the HandBrake resizer.`}>
                   <input className="input" type="file" onChange={async (e) => {
                     const f = e.target.files?.[0];
                     if (!f) return;
@@ -348,6 +350,14 @@ export function InscribePage() {
                   }} />
                 </Field>
               )}
+              {contentMode === 'file' && file && isImageType(file.type) && (
+                <ImageResizer current={file} limit={MAX_BODY} onUse={(f) => {
+                  URL.revokeObjectURL(file.url);
+                  setFile({ ...f, url: URL.createObjectURL(new Blob([f.bytes as BlobPart], { type: f.type })) });
+                  setContentType(f.type);
+                }} />
+              )}
+              {contentMode === 'file' && file && /^video\//i.test(file.type) && <VideoPrep current={file} limit={MAX_BODY} />}
               {contentMode !== 'delegate' && (
                 <Field label="Content type" hint="How viewers show it.">
                   <input className="input mono" value={contentType} onChange={(e) => setContentType(e.target.value)} spellCheck={false} />
