@@ -1,0 +1,8 @@
+{
+  "codec": "h265",
+  "targetBytes": "380k",
+  "fps": 24,
+  "audio": "none",
+  "hw": "off",
+  "container": "mp4"
+}
