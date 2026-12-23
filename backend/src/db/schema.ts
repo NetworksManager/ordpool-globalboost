@@ -213,4 +213,35 @@ CREATE INDEX outputs_messages ON outputs (block_height DESC, txid, vout)
   WHERE script_type = 'nulldata' AND script_hex NOT LIKE '6a24aa21a9ed%' AND script_hex NOT LIKE '6a5d%';
 `,
   },
+  {
+    version: 3,
+    name: 'marketplace listings',
+    sql: `
+-- A listing is a seller-signed offer (PSBT) for the output that holds an inscription.
+-- status: active, sold (spent by a transaction that paid the seller), moved (spent
+-- otherwise, which is how an owner cancels for good), delisted (hidden by the seller here).
+CREATE TABLE market_listings (
+  id             bigserial PRIMARY KEY,
+  inscription_id text NOT NULL,
+  txid           text NOT NULL,
+  vout           integer NOT NULL,
+  seller         text NOT NULL,
+  payout         text NOT NULL,
+  price          bigint NOT NULL,
+  postage        bigint NOT NULL,
+  psbt           text NOT NULL,
+  manage_hash    text NOT NULL,
+  status         text NOT NULL DEFAULT 'active',
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  closed_txid    text,
+  closed_height  integer
+);
+CREATE UNIQUE INDEX market_listings_active_outpoint ON market_listings (txid, vout) WHERE status = 'active';
+CREATE INDEX market_listings_status ON market_listings (status, created_at DESC);
+CREATE INDEX market_listings_price ON market_listings (price) WHERE status = 'active';
+CREATE INDEX market_listings_inscription ON market_listings (inscription_id, created_at DESC);
+CREATE INDEX market_listings_seller ON market_listings (seller, status);
+`,
+  },
 ];

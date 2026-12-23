@@ -14,6 +14,7 @@ import contentRoutes from './routes/content.js';
 import networkRoutes from './routes/network.js';
 import searchRoutes from './routes/search.js';
 import exploreRoutes from './routes/explore.js';
+import marketRoutes from './routes/market.js';
 import { registerWebsocket } from './ws.js';
 
 export async function buildServer(ctx: ApiContext, onBlock: (cb: () => void) => void) {
@@ -69,6 +70,7 @@ export async function buildServer(ctx: ApiContext, onBlock: (cb: () => void) => 
     await networkRoutes(scope, ctx);
     await searchRoutes(scope, ctx);
     await exploreRoutes(scope, ctx);
+    await marketRoutes(scope, ctx, onBlock);
     registerWebsocket(scope, ctx, onBlock);
   });
 
