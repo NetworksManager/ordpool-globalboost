@@ -12,6 +12,7 @@ const NAV = [
   ['/blocks', 'Blocks'],
   ['/mempool', 'Mempool'],
   ['/explore', 'Explore'],
+  ['/market', 'Market'],
   ['/news', 'Live news'],
   ['/inscribe', 'Inscribe'],
   ['/tokens', 'Tokens'],

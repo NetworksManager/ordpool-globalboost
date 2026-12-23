@@ -30,6 +30,18 @@ export async function api<T>(path: string, signal?: AbortSignal): Promise<T> {
   return (type.includes('json') ? res.json() : res.text()) as Promise<T>;
 }
 
+/** POST with a JSON body; errors carry the API's own message. */
+export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}/api/v1${path}`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, json?.error ?? `${res.status} ${res.statusText}`);
+  return json as T;
+}
+
 export const contentUrl = (id: string) => `${CONTENT_BASE}/content/${id}`;
 export const previewUrl = (id: string) => `${CONTENT_BASE}/preview/${id}`;
 
@@ -231,3 +243,58 @@ export interface MempoolTx {
 }
 
 export const TX_FLAG = { INSCRIPTION: 1, RUNESTONE: 2, MESSAGE: 4, SEGWIT: 8, TAPROOT: 16, RBF: 32 } as const;
+
+// ---- marketplace ----
+
+export interface Listing {
+  id: number;
+  status: 'active' | 'sold' | 'moved' | 'delisted';
+  /** Boosts paid to the seller. */
+  price: number;
+  /** Boosts on the offered output; they go to the buyer with the inscription. */
+  postage: number;
+  seller: string;
+  payout: string;
+  outpoint: { txid: string; vout: number };
+  createdAt: string;
+  updatedAt: string;
+  closed: { txid: string; height: number | null } | null;
+  /** A transaction spending the output is in the mempool. */
+  pending: boolean;
+  inscription: InscriptionCard | null;
+}
+
+export interface ListingDetail extends Listing {
+  psbt: string;
+  /** The offer was re-checked against the chain for this response. */
+  verified: boolean;
+  onOutput: InscriptionCard[];
+}
+
+export interface SellDraft {
+  psbt: string;
+  sighash: string;
+  inscription: { id: string; number: number };
+  owner: string;
+  outpoint: { txid: string; vout: number };
+  postage: number;
+  inscriptionsOnOutput: number;
+  price: number;
+  payout: string;
+}
+
+export interface PurchaseDraft {
+  psbt: string;
+  price: number;
+  fee: number;
+  vsize: number;
+  feeRate: number;
+  cost: number;
+  inputs: { txid: string; vout: number; value: number; role: string }[];
+  outputs: {
+    padReturn: { address: string; value: number };
+    inscription: { address: string; value: number };
+    seller: { address: string; value: number };
+    change: { address: string; value: number } | null;
+  };
+}

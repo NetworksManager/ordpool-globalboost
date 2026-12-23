@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { MarketLine } from './Market';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Card, ErrorBox, Hash, KV, Loading, Badge, Amount, Boosts, TimeAgo, AddressLink, Copy } from '../components/ui';
 import { InscriptionGrid, InscriptionMedia, Brc20Badge } from '../components/Inscription';
@@ -281,6 +282,7 @@ export function InscriptionPage() {
           <div className="row">
             <Charms charms={d.charms} withNames />
             {d.brc20 && <Brc20Badge op={d.brc20} />}
+            {!d.lost && <MarketLine id={d.id} />}
             {d.isNews && <Link to="/news" className="badge red">📰 news feed</Link>}
             {d.metaprotocol && <Link to={exploreUrl({ metaprotocol: d.metaprotocol })} className="badge purple">{d.metaprotocol}</Link>}
             {d.satInfo && d.satInfo.rarity !== 'common' && <Badge tone={RARITY_TONE[d.satInfo.rarity]}>{d.satInfo.rarity} boost</Badge>}
