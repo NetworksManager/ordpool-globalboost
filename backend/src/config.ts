@@ -91,6 +91,11 @@ export const config = {
     maxDecoded: envInt('MEMPOOL_MAX_DECODED', 50_000),
   },
 
+  market: {
+    /** Turn the marketplace API off with MARKET_ENABLED=false (the pages then say so). */
+    enabled: envBool('MARKET_ENABLED', true),
+  },
+
   site: {
     name: env('SITE_NAME', 'Ordpool GlobalBoost'),
     publicUrl: env('PUBLIC_URL', 'https://ordpool.globalboost.ai'),

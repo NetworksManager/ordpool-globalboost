@@ -124,6 +124,10 @@ new output, then list it again.
 inscriptions, the buyer gets all of them. The sell page warns about this. The
 boosts on the output (the postage) also go to the buyer.
 
+**The boosts on the output go with it.** The explorer refuses a listing whose
+output carries more boosts than the price, because the seller would be paying
+the buyer. Keep inscriptions on small outputs.
+
 **The manage code** shown after listing is what lets you delist. It is stored
 in the browser that made the listing and shown once so you can keep it.
 
@@ -145,6 +149,12 @@ nodes that allow replacing transactions.
 **Runes and rare boosts.** Coin selection avoids coins that hold inscriptions.
 It does not know about rune balances or rare boosts on your coins. Pay from an
 address that holds plain coins.
+
+## Turning it off
+
+Set `MARKET_ENABLED=false` in `.env` and restart the API. Every marketplace
+endpoint then answers 501 and the pages say that the marketplace is turned
+off. Existing listings stay in the database.
 
 ## API
 

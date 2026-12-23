@@ -5,6 +5,7 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { config } from '../../config.js';
 import { query, one, withTransaction } from '../../db/index.js';
 import { rpc } from '../../lib/rpc.js';
 import { log } from '../../lib/log.js';
@@ -27,6 +28,13 @@ const SORTS: Record<string, string> = {
 const FUNDING_TYPES = ['witness_v1_taproot', 'witness_v0_keyhash'];
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+/** A seller would hand over more BSTY than they are paid: almost certainly a mistake. */
+function checkPostage(postage: number, price: number) {
+  if (postage > price) {
+    throw badRequest(`This output carries ${postage.toLocaleString('en-US')} boosts, more than the price. They would go to the buyer with the inscription. Send the inscription to an output with a small amount first, or raise the price.`);
+  }
+}
 const lower = (address: string) => (/^(gb|gbrt|tb)1/i.test(address) ? address.toLowerCase() : address);
 
 async function network(): Promise<{ net: MarketNetwork; chain: Awaited<ReturnType<typeof chainName>> }> {
@@ -66,6 +74,12 @@ function listingJson(l: any, card: unknown, pending: boolean, withPsbt = false) 
 }
 
 export default async function marketRoutes(app: FastifyInstance, ctx: ApiContext, onBlock: (cb: () => void) => void) {
+  if (!config.market.enabled) {
+    const off = async () => { throw new HttpError(501, 'The marketplace is turned off on this explorer'); };
+    app.get('/api/v1/market/*', off);
+    app.post('/api/v1/market/*', off);
+    return;
+  }
   const refresh = () => void syncListings().catch((err) => log.warn({ err: (err as Error).message }, 'marketplace sync failed'));
   onBlock(refresh);
   refresh();
@@ -172,6 +186,7 @@ export default async function marketRoutes(app: FastifyInstance, ctx: ApiContext
     const { net } = await network();
     const live = await liveOutput(q.inscription);
     const psbt = guard(() => buildListingPsbt({ outpoint: live.outpoint, payout: q.payout!, price, net }));
+    checkPostage(live.outpoint.value, price);
     const others = await one<{ n: number }>('SELECT count(*)::int AS n FROM inscriptions WHERE location_txid = $1 AND location_vout = $2', [live.outpoint.txid, live.outpoint.vout]);
     return {
       psbt,
@@ -194,6 +209,7 @@ export default async function marketRoutes(app: FastifyInstance, ctx: ApiContext
     const { net } = await network();
     const live = await liveOutput(body.inscription);
     const v = guard(() => verifyListingPsbt(body.psbt as string, live.outpoint, net));
+    checkPostage(live.outpoint.value, v.price);
     const token = randomBytes(24).toString('hex');
     const psbtText = (body.psbt as string).replace(/\s+/g, '');
     // One active offer per output: an earlier one by the same owner is replaced.

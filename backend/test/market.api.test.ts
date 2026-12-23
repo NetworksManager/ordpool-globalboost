@@ -116,6 +116,8 @@ describe.skipIf(!url)('market API (PostgreSQL)', () => {
     expect((await get(`/market/sell/prepare?inscription=7&price=250000&payout=${p2tr(seller).address}`)).status).toBe(200);
     expect((await get(`/market/sell/prepare?inscription=${INSCRIPTION}&price=100&payout=${p2tr(seller).address}`)).body.error).toMatch(/at least 546/);
     expect((await get(`/market/sell/prepare?inscription=${INSCRIPTION}&price=250000&payout=nope`)).body.error).toMatch(/not a valid GlobalBoost address/);
+    // The output carries 10,000 boosts: selling it for less would give money away.
+    expect((await get(`/market/sell/prepare?inscription=${INSCRIPTION}&price=9000&payout=${p2tr(seller).address}`)).body.error).toMatch(/more than the price/);
     expect((await get(`/market/sell/prepare?inscription=${txid(0xee)}i0&price=250000&payout=${p2tr(seller).address}`)).status).toBe(404);
   });
 
