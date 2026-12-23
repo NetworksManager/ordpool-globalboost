@@ -446,7 +446,7 @@ export function InscribePage() {
                 <span className="field-hint">Charms are given by ord, not written: 👹 for cursed envelopes, rarity charms for special boosts.</span>
               </div>
             </div>
-            <p className="small dim" style={{ marginBottom: 0 }}>No OP_RETURN fields: OP_RETURN is reserved for the automated news flow for now.</p>
+            <p className="small dim" style={{ marginBottom: 0 }}>This tool writes inscriptions only. On-chain messages are reserved for the automated news flow for now.</p>
           </Card>
 
           <Card title="3. Receiver and fees">

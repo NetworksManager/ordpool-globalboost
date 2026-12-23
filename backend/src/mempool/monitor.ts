@@ -43,8 +43,8 @@ export interface DecodedMempoolTx {
   vout: { value: number; address: string | null; type: string }[];
   inscriptions: number;
   runestone: boolean;
-  /** OP_RETURN outputs (other than runestones), for the live feed. */
-  opReturns: { vout: number; scriptHex: string; value: number }[];
+  /** Message outputs (data outputs other than runestones), for the live feed. */
+  messages: { vout: number; scriptHex: string; value: number }[];
   /** Unconfirmed inscriptions that carry metadata or a metaprotocol, for the live feed. */
   pending: PendingInscription[];
 }
@@ -203,10 +203,10 @@ export class MempoolMonitor extends EventEmitter {
           address: tx.vout[0] ? outputAddress(tx.vout[0].scriptPubKey) : null,
         });
       });
-      const opReturns = tx.vout
+      const messages = tx.vout
         .filter((o) => o.scriptPubKey.type === 'nulldata' && !o.scriptPubKey.hex.startsWith('6a5d'))
         .map((o) => ({ vout: o.n, scriptHex: o.scriptPubKey.hex, value: toSats(o.value) }));
-      if (opReturns.length || pending.some((x) => x.derived.isNews)) feedChanged = true;
+      if (messages.length || pending.some((x) => x.derived.isNews)) feedChanged = true;
       this.decoded.set(tx.txid, {
         txid: tx.txid,
         vin: tx.vin
@@ -218,7 +218,7 @@ export class MempoolMonitor extends EventEmitter {
         vout: tx.vout.map((o) => ({ value: toSats(o.value), address: outputAddress(o.scriptPubKey), type: o.scriptPubKey.type })),
         inscriptions,
         runestone: tx.vout.some((o) => o.scriptPubKey.hex.startsWith('6a5d')),
-        opReturns,
+        messages,
         pending,
       });
     }
@@ -330,18 +330,18 @@ export class MempoolMonitor extends EventEmitter {
     return this.spenderOf(txid, vout) !== null;
   }
 
-  /** Unconfirmed OP_RETURN outputs and metadata inscriptions for the live feed, newest first. */
-  feed(): { opReturns: (DecodedMempoolTx['opReturns'][number] & { txid: string; time: number })[]; inscriptions: (PendingInscription & { time: number })[] } {
-    const opReturns: (DecodedMempoolTx['opReturns'][number] & { txid: string; time: number })[] = [];
+  /** Unconfirmed message outputs and metadata inscriptions for the live feed, newest first. */
+  feed(): { messages: (DecodedMempoolTx['messages'][number] & { txid: string; time: number })[]; inscriptions: (PendingInscription & { time: number })[] } {
+    const messages: (DecodedMempoolTx['messages'][number] & { txid: string; time: number })[] = [];
     const inscriptions: (PendingInscription & { time: number })[] = [];
     for (const d of this.decoded.values()) {
       const time = this.entries.get(d.txid)?.time ?? 0;
-      for (const o of d.opReturns) opReturns.push({ ...o, txid: d.txid, time });
+      for (const o of d.messages) messages.push({ ...o, txid: d.txid, time });
       for (const p of d.pending) inscriptions.push({ ...p, time });
     }
-    opReturns.sort((a, b) => b.time - a.time);
+    messages.sort((a, b) => b.time - a.time);
     inscriptions.sort((a, b) => b.time - a.time);
-    return { opReturns, inscriptions };
+    return { messages, inscriptions };
   }
 
   recent(limit = 10): (MempoolEntry & { value: number; inscriptions: number })[] {

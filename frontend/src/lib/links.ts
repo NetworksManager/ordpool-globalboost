@@ -32,7 +32,7 @@ export const ECOSYSTEM: EcoGroup[] = [
       { label: 'Wallet downloads', href: `${BB}/globalboost-wallet/downloads/`, description: 'Windows, Linux and macOS installers with checksums.' },
       { label: 'Paper Wallet', href: 'https://paperwallet.globalboost.ai', description: 'Make a BSTY paper wallet offline, in your browser.' },
       { label: 'Inscribe', href: '/inscribe', internal: true, description: 'Create an inscription: text, HTML, images, JSON metadata, delegates.' },
-      { label: 'Live news feed', href: '/news', internal: true, description: 'News inscriptions and OP_RETURN messages as they are broadcast.' },
+      { label: 'Live news feed', href: '/news', internal: true, description: 'News inscriptions and on-chain messages as they are broadcast.' },
     ],
   },
   {

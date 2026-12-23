@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, TimeAgo, AddressLink } from './ui';
-import { contentUrl, type Charm, type NewsEvent, type NewsItem, type OpReturnItem } from '../lib/api';
+import { contentUrl, type Charm, type NewsEvent, type NewsItem, type MessageItem } from '../lib/api';
 import { dateTime, bytes } from '../lib/format';
 import { exploreUrl, newsUrl, metaprotocolFamily } from '../lib/links';
 
@@ -107,9 +107,9 @@ export function NewsCard({ item, filters, flash = false }: { item: NewsItem; fil
 
 const PROTOCOL_TONE: Record<string, '' | 'navy' | 'green' | 'purple' | 'amber'> = { text: 'green', json: 'purple', link: 'navy', omni: 'amber' };
 
-export function OpReturnRow({ item, flash = false }: { item: OpReturnItem; flash?: boolean }) {
+export function MessageRow({ item, flash = false }: { item: MessageItem; flash?: boolean }) {
   return (
-    <div className={`opr-row ${item.confirmed ? '' : 'pending'} ${flash ? 'flash' : ''}`}>
+    <div className={`msg-row ${item.confirmed ? '' : 'pending'} ${flash ? 'flash' : ''}`}>
       <div className="row small" style={{ gap: 8 }}>
         {!item.confirmed && <Badge tone="amber">in the mempool</Badge>}
         {item.protocol && <Badge tone={PROTOCOL_TONE[item.protocol] ?? ''}>{item.protocol}</Badge>}
@@ -119,9 +119,9 @@ export function OpReturnRow({ item, flash = false }: { item: OpReturnItem; flash
         <span className="dim" title={dateTime(item.time)}><TimeAgo time={item.time} /></span>
       </div>
       {item.text !== null ? (
-        <p className="opr-text">{item.text}</p>
+        <p className="msg-text">{item.text}</p>
       ) : (
-        <code className="opr-hex break">{item.pushes.length ? item.pushes.join(' ') : item.scriptHex}</code>
+        <code className="msg-hex break">{item.pushes.length ? item.pushes.join(' ') : item.scriptHex}</code>
       )}
     </div>
   );

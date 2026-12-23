@@ -51,7 +51,7 @@ public REST and WebSocket API.
   of news inscriptions, and the full API response. Related inscriptions (same metaprotocol and family, category, owner, parent,
   delegate, transaction) and previous/next news links are underneath. Unconfirmed reveals get a waiting page that fills in when
   the block arrives.
-- **Live news feed** (`/news`): “Today's Major Events” inscriptions from the Google News RSS flow and OP_RETURN messages, shown
+- **Live news feed** (`/news`): “Today's Major Events” inscriptions from the Google News RSS flow and on-chain messages, shown
   when they enter the mempool and again when they confirm (WebSocket, with polling as a fallback). Filter by category, place,
   text and date, sort by chain order or news date, read by day or as a flat list of events, preview each page in a sandbox.
   News inscriptions are recognised by their metaprotocol, their metadata title, or a dated list of events on an HTML page.
@@ -60,7 +60,7 @@ public REST and WebSocket API.
   preview, the metadata's CBOR size, the fee in boosts, and warnings for ord-globalboost curses. Finish in the GlobalBoost
   Wallet (fields to copy, content and draft to download), or directly in the browser: a one-time Taproot key that never
   leaves the page, a recovery file to download before paying, a commit address watched for the payment, and a reveal signed
-  and broadcast from the page (or a key-path sweep back). It never writes OP_RETURN outputs: those are reserved for the news flow.
+  and broadcast from the page (or a key-path sweep back). It writes inscriptions only: on-chain messages are reserved for the news flow.
   “Inscribe similar” on any inscription page opens it prefilled.
 - **Ecosystem links** in the header menu, the footer of every page and `/ecosystem`: globalboost.ai, globalboo.st, the wallet and
   its downloads, the paper wallet, Boostr, GlobalBoost Studio, ordinals.globalboost.info, the classic explorer and inscriber,
@@ -307,7 +307,7 @@ createdb ordpool
 #    a transfer, an inscription lost to fees, a runestone, unconfirmed transactions
 cd scripts/regtest && npm install && RPC_URL=http://127.0.0.1:18443 npx tsx seed.ts && cd ../..
 #    News feed data: the Dec 14 2026 news inscription, a second day, curses, a child, a delegate,
-#    a reinscription, OP_RETURN messages, and unconfirmed items for the live feed
+#    a reinscription, on-chain messages, and unconfirmed items for the live feed
 cd scripts/regtest && RPC_URL=http://127.0.0.1:18443 node news.mjs all && cd ../..
 
 # 4. Backend (indexer + API on port 3000)
@@ -322,7 +322,7 @@ cd frontend && npm install && npm run dev
 Tests:
 
 ```bash
-cd backend && npm test              # parsers, CBOR metadata, news detection, ord curses and charms, teleburn, OP_RETURN
+cd backend && npm test              # parsers, CBOR metadata, news detection, ord curses and charms, teleburn, on-chain messages
 python3 scripts/regtest/verify.py   # replays the chain with full sat ranges and checks every inscription
 ```
 

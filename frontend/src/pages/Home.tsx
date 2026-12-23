@@ -6,7 +6,7 @@ import { InscriptionGrid } from '../components/Inscription';
 import { Card, Stat, TimeAgo, Amount, FeeRate, Hash, Loading } from '../components/ui';
 import { useLive } from '../lib/live';
 import { useApi, useTitle } from '../lib/hooks';
-import type { InscriptionCard, NewsItem, OpReturnItem, Paged } from '../lib/api';
+import type { InscriptionCard, NewsItem, MessageItem, Paged } from '../lib/api';
 import { Numbers } from '../components/News';
 import { bsty, bytes, compact, difficulty, duration, hashrate, num, vbytes } from '../lib/format';
 import type { Stats } from './Stats';
@@ -18,7 +18,7 @@ export function Home() {
   const latest = useApi<InscriptionCard[]>('/inscriptions/latest?limit=12', [blockTick]);
   const { feedTick } = useLive();
   const news = useApi<Paged<NewsItem>>('/news?limit=3', [feedTick]);
-  const ops = useApi<Paged<OpReturnItem>>('/opreturns?limit=3', [feedTick]);
+  const ops = useApi<Paged<MessageItem>>('/messages?limit=3', [feedTick]);
   const newsItems = [...(news.data?.pending ?? []), ...(news.data?.items ?? [])].slice(0, 3);
   const opItems = [...(ops.data?.pending ?? []), ...(ops.data?.items ?? [])].slice(0, 2);
   const s = stats.data;
@@ -78,13 +78,13 @@ export function Home() {
             ))}
             {opItems.length > 0 && (
               <div className="home-news-item">
-                <div className="small muted" style={{ marginBottom: 4 }}>Latest OP_RETURN messages</div>
+                <div className="small muted" style={{ marginBottom: 4 }}>Latest on-chain messages</div>
                 {opItems.map((o) => (
                   <div key={`${o.txid}:${o.vout}`} className="small">
                     <Link to={`/tx/${o.txid}`} className="mono dim">{o.txid.slice(0, 8)}…</Link> {o.text ?? <span className="dim mono">{o.scriptHex.slice(0, 40)}…</span>}
                   </div>
                 ))}
-                <Link to="/news?tab=opreturn" className="small">All messages ›</Link>
+                <Link to="/news?tab=messages" className="small">All messages ›</Link>
               </div>
             )}
           </div>

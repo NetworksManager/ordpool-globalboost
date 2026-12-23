@@ -340,12 +340,12 @@ input[type='date'].input { color-scheme: dark; }
 .news-foot { margin-top: 14px; gap: 8px; }
 .news-preview { margin-top: 12px; height: 420px; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; background: #fff; }
 .news-preview iframe { width: 100%; height: 100%; border: 0; }
-.opr-list { display: flex; flex-direction: column; }
-.opr-row { padding: 12px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
-.opr-row:last-child { border-bottom: 0; }
-.opr-row.pending { box-shadow: inset 3px 0 0 var(--amber); padding-left: 10px; }
-.opr-text { margin: 0; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
-.opr-hex { font-size: 12px; color: var(--dim); }
+.msg-list { display: flex; flex-direction: column; }
+.msg-row { padding: 12px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.msg-row:last-child { border-bottom: 0; }
+.msg-row.pending { box-shadow: inset 3px 0 0 var(--amber); padding-left: 10px; }
+.msg-text { margin: 0; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
+.msg-hex { font-size: 12px; color: var(--dim); }
 .flash { animation: flash 2.5s ease-out 1; }
 @keyframes flash { 0% { box-shadow: 0 0 0 2px var(--red-2); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .live-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border-2); font-size: 13px; font-weight: 650; color: var(--muted); }

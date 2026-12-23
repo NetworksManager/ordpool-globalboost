@@ -1,12 +1,12 @@
 /**
  * Discovery endpoints: the live news feed (Google News RSS style inscriptions
- * and OP_RETURN messages, confirmed and unconfirmed), facets for tag-like
+ * and on-chain messages, confirmed and unconfirmed), facets for tag-like
  * filters, related inscriptions, and transaction broadcast for the inscribe tool.
  */
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { query, one } from '../../db/index.js';
 import { rpc } from '../../lib/rpc.js';
-import { cleanText, decodeOpReturn, type DerivedMetadata } from '../../lib/derived.js';
+import { cleanText, decodeMessage, type DerivedMetadata } from '../../lib/derived.js';
 import { escapeLike } from '../filters.js';
 import type { Json } from '../../lib/cbor.js';
 import { satInfo } from '../../indexer/sat.js';
@@ -154,11 +154,11 @@ export default async function exploreRoutes(app: FastifyInstance, ctx: ApiContex
   });
 
   /**
-   * OP_RETURN messages, with unconfirmed ones first. Witness commitments (one in every
+   * On-chain messages (short notes carried in a data output), with unconfirmed ones first. Witness commitments (one in every
    * coinbase) and runestones (see /runestones) are left out; the condition matches the
    * outputs_messages index.
    */
-  app.get('/api/v1/opreturns', async (req) => {
+  const listMessages = async (req: FastifyRequest) => {
     const q = req.query as { page?: string; limit?: string; q?: string; pending?: string };
     const limit = intParam(q.limit, 25, 1, 100);
     const page = intParam(q.page, 0);
@@ -178,10 +178,10 @@ export default async function exploreRoutes(app: FastifyInstance, ctx: ApiContex
     );
     const total = await one<{ n: number }>(`SELECT count(*)::int AS n FROM outputs o WHERE ${where.join(' AND ')}`, params);
     const pending = page === 0 && q.pending !== '0'
-      ? ctx.mempool.feed().opReturns
+      ? ctx.mempool.feed().messages
           .filter((o) => !text || o.scriptHex.includes(Buffer.from(text, 'utf8').toString('hex')))
           .slice(0, 25)
-          .map((o) => ({ txid: o.txid, vout: o.vout, height: null, time: o.time, value: o.value, confirmed: false, scriptHex: o.scriptHex, ...decodeOpReturn(o.scriptHex) }))
+          .map((o) => ({ txid: o.txid, vout: o.vout, height: null, time: o.time, value: o.value, confirmed: false, scriptHex: o.scriptHex, ...decodeMessage(o.scriptHex) }))
       : [];
     return {
       total: total?.n ?? 0,
@@ -190,10 +190,13 @@ export default async function exploreRoutes(app: FastifyInstance, ctx: ApiContex
       pending,
       items: rows.map((r) => ({
         txid: r.txid, vout: r.vout, height: r.block_height, time: Number(r.time), value: Number(r.value), confirmed: true,
-        scriptHex: r.script_hex, ...decodeOpReturn(r.script_hex),
+        scriptHex: r.script_hex, ...decodeMessage(r.script_hex),
       })),
     };
-  });
+  };
+  app.get('/api/v1/messages', listMessages);
+  // Earlier name of the same list, kept so existing clients keep working. Not documented.
+  app.get('/api/v1/opreturns', listMessages);
 
   /** Distinct values of a field with counts, under the same filters (for tag clouds and autocomplete). */
   app.get('/api/v1/facets/:field', async (req) => {

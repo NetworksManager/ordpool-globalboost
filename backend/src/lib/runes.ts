@@ -1,7 +1,7 @@
 /**
  * Runestone decoder (display only, no balance accounting).
  *
- * A runestone is the first output whose script is OP_RETURN OP_13 followed by
+ * A runestone is the first data output whose script continues with OP_13, followed by
  * data pushes. The pushes are concatenated and read as LEB128 integers:
  * tag/value pairs, then (after tag 0) edicts in groups of four.
  */

@@ -8,7 +8,7 @@ import type { ApiContext } from './context.js';
  * Live updates on /api/v1/ws. On connect the client gets the latest blocks and
  * the mempool summary; afterwards it receives {type:"blocks"} when a block is
  * indexed, {type:"mempool"} at most every few seconds, and {type:"feed"} when a
- * news inscription or OP_RETURN message enters the mempool (the live feed reloads).
+ * news inscription or on-chain message enters the mempool (the live feed reloads).
  */
 export function registerWebsocket(app: FastifyInstance, ctx: ApiContext, onBlock: (cb: () => void) => void) {
   const clients = new Set<WebSocket>();
@@ -46,7 +46,7 @@ export function registerWebsocket(app: FastifyInstance, ctx: ApiContext, onBlock
     }
   });
 
-  // New unconfirmed news inscriptions or OP_RETURN messages: clients reload the live feed.
+  // New unconfirmed news inscriptions or on-chain messages: clients reload the live feed.
   let lastFeed = 0;
   ctx.mempool.on('feed', () => {
     if (clients.size === 0) return;

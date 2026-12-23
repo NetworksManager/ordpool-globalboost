@@ -156,7 +156,7 @@ export interface NewsItem {
   charms: Charm[];
 }
 
-export interface OpReturnItem {
+export interface MessageItem {
   txid: string;
   vout: number;
   height: number | null;
@@ -230,4 +230,4 @@ export interface MempoolTx {
   inscriptions: number;
 }
 
-export const TX_FLAG = { INSCRIPTION: 1, RUNESTONE: 2, OP_RETURN: 4, SEGWIT: 8, TAPROOT: 16, RBF: 32 } as const;
+export const TX_FLAG = { INSCRIPTION: 1, RUNESTONE: 2, MESSAGE: 4, SEGWIT: 8, TAPROOT: 16, RBF: 32 } as const;

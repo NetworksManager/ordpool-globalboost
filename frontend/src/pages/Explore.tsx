@@ -186,7 +186,7 @@ export function Explore() {
           <Card title="Feeds">
             <div className="col-links small">
               <Link to="/news">📰 Live news feed</Link>
-              <Link to="/news?tab=opreturn">OP_RETURN messages</Link>
+              <Link to="/news?tab=messages">On-chain messages</Link>
               <Link to="/explore?charm=cursed">👹 Cursed inscriptions</Link>
               <Link to="/explore?metadata=1">{'{ }'} With metadata</Link>
               <Link to="/inscribe">✍ Inscribe something new</Link>
