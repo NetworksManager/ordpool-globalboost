@@ -59,7 +59,7 @@ CREATE TABLE txs (
   total_in     bigint NOT NULL,
   total_out    bigint NOT NULL,
   is_coinbase  boolean NOT NULL,
-  -- bit flags: 1 inscription, 2 runestone, 4 OP_RETURN, 8 segwit, 16 taproot spend, 32 RBF signaled
+  -- bit flags: 1 inscription, 2 runestone, 4 message (data output), 8 segwit, 16 taproot spend, 32 RBF signaled
   flags        integer NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX txs_position ON txs (block_height, block_index);
@@ -178,7 +178,7 @@ CREATE INDEX runestones_rune ON runestones (rune) WHERE rune IS NOT NULL;
   },
   {
     version: 2,
-    name: 'decoded metadata, news, curses and OP_RETURN feed',
+    name: 'decoded metadata, news, curses and message feed',
     sql: `
 ALTER TABLE inscriptions
   ADD COLUMN meta_json        jsonb,
@@ -208,9 +208,40 @@ CREATE INDEX inscriptions_genesis_time ON inscriptions (genesis_time);
 CREATE INDEX inscriptions_delegate ON inscriptions (delegate) WHERE delegate IS NOT NULL;
 CREATE INDEX inscriptions_curse ON inscriptions (number DESC) WHERE curse IS NOT NULL;
 CREATE INDEX inscription_transfers_outpoint ON inscription_transfers (txid, vout) WHERE txid IS NOT NULL;
--- OP_RETURN messages for the live feed: not segwit witness commitments (every coinbase has one) and not runestones.
+-- On-chain messages for the live feed: not segwit witness commitments (every coinbase has one) and not runestones.
 CREATE INDEX outputs_messages ON outputs (block_height DESC, txid, vout)
   WHERE script_type = 'nulldata' AND script_hex NOT LIKE '6a24aa21a9ed%' AND script_hex NOT LIKE '6a5d%';
+`,
+  },
+  {
+    version: 3,
+    name: 'marketplace listings',
+    sql: `
+-- A listing is a seller-signed offer (PSBT) for the output that holds an inscription.
+-- status: active, sold (spent by a transaction that paid the seller), moved (spent
+-- otherwise, which is how an owner cancels for good), delisted (hidden by the seller here).
+CREATE TABLE market_listings (
+  id             bigserial PRIMARY KEY,
+  inscription_id text NOT NULL,
+  txid           text NOT NULL,
+  vout           integer NOT NULL,
+  seller         text NOT NULL,
+  payout         text NOT NULL,
+  price          bigint NOT NULL,
+  postage        bigint NOT NULL,
+  psbt           text NOT NULL,
+  manage_hash    text NOT NULL,
+  status         text NOT NULL DEFAULT 'active',
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  closed_txid    text,
+  closed_height  integer
+);
+CREATE UNIQUE INDEX market_listings_active_outpoint ON market_listings (txid, vout) WHERE status = 'active';
+CREATE INDEX market_listings_status ON market_listings (status, created_at DESC);
+CREATE INDEX market_listings_price ON market_listings (price) WHERE status = 'active';
+CREATE INDEX market_listings_inscription ON market_listings (inscription_id, created_at DESC);
+CREATE INDEX market_listings_seller ON market_listings (seller, status);
 `,
   },
 ];

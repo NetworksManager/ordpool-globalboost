@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { decodeCbor, tryDecodeCbor } from '../src/lib/cbor.js';
-import { charms, decodeOpReturn, deriveMetadata, ordCurse, teleburnAddress, type CurseInput } from '../src/lib/derived.js';
+import { charms, decodeMessage, messageAsm, deriveMetadata, ordCurse, teleburnAddress, type CurseInput } from '../src/lib/derived.js';
 
 const news = JSON.parse(readFileSync(new URL('./fixtures/news-2026-12-14.json', import.meta.url), 'utf8'));
 
@@ -128,14 +128,17 @@ describe('Ethereum teleburn address', () => {
   });
 });
 
-describe('OP_RETURN', () => {
+describe('on-chain messages', () => {
   it('decodes text, JSON and runestones', () => {
     const text = '6a' + '0b' + Buffer.from('hello world').toString('hex');
-    expect(decodeOpReturn(text)).toMatchObject({ text: 'hello world', protocol: 'text' });
+    expect(decodeMessage(text)).toMatchObject({ text: 'hello world', protocol: 'text' });
     const json = Buffer.from('{"t":"news"}');
-    expect(decodeOpReturn('6a4c' + json.length.toString(16).padStart(2, '0') + json.toString('hex'))).toMatchObject({ text: '{"t":"news"}', protocol: 'json' });
-    expect(decodeOpReturn('6a5d0814011400')).toMatchObject({ protocol: 'runestone', text: null });
-    expect(decodeOpReturn('6a02ff00')).toMatchObject({ text: null, protocol: null, pushes: ['ff00'] });
-    expect(decodeOpReturn('6a')).toMatchObject({ pushes: [], text: null });
+    expect(decodeMessage('6a4c' + json.length.toString(16).padStart(2, '0') + json.toString('hex'))).toMatchObject({ text: '{"t":"news"}', protocol: 'json' });
+    expect(decodeMessage('6a5d0814011400')).toMatchObject({ protocol: 'runestone', text: null });
+    expect(decodeMessage('6a02ff00')).toMatchObject({ text: null, protocol: null, pushes: ['ff00'] });
+    expect(decodeMessage('6a')).toMatchObject({ pushes: [], text: null });
+    // API responses describe a data output by its pushes.
+    expect(messageAsm('6a0568656c6c6f')).toBe('data 68656c6c6f');
+    expect(messageAsm('6a')).toBe('data');
   });
 });

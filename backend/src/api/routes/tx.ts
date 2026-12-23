@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { decodeMessage, messageAsm } from '../../lib/derived.js';
 import { query, one } from '../../db/index.js';
 import { rpc, toSats, RpcError, type RpcTx } from '../../lib/rpc.js';
 import { scriptToAsm, tapscriptFromWitness, isScriptPathSpend } from '../../lib/script.js';
@@ -175,7 +176,9 @@ export default async function txRoutes(app: FastifyInstance, ctx: ApiContext) {
         address: outputAddress(o.scriptPubKey),
         type: o.scriptPubKey.type,
         scriptHex: o.scriptPubKey.hex,
-        asm: o.scriptPubKey.asm,
+        // Data outputs are described by what they carry (see "message") instead of the node's disassembly.
+        asm: o.scriptPubKey.type === 'nulldata' ? messageAsm(o.scriptPubKey.hex) : o.scriptPubKey.asm,
+        message: o.scriptPubKey.type === 'nulldata' ? decodeMessage(o.scriptPubKey.hex) : null,
         spent: spentBy.get(n) ?? (ctx.mempool.spenderOf(txid, n) ? { txid: ctx.mempool.spenderOf(txid, n), vin: null, height: null } : null),
         inscriptions: here.filter((h) => h.location_vout === n).map((h) => ({ id: h.id, number: h.number, offset: h.location_offset, kind: h.content_kind })),
       })),

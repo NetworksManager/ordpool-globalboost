@@ -250,10 +250,10 @@ export function teleburnAddress(id: string): string | null {
   return out;
 }
 
-// ---- OP_RETURN ----
+// ---- On-chain messages (data outputs) ----
 
-export interface OpReturnData {
-  /** Data pushes after OP_RETURN, hex. */
+export interface MessageData {
+  /** Data pushes of the output, hex. */
   pushes: string[];
   /** The pushes joined as text when they are readable UTF-8, otherwise null. */
   text: string | null;
@@ -261,8 +261,8 @@ export interface OpReturnData {
   protocol: string | null;
 }
 
-/** Decodes an OP_RETURN script (hex starting with 6a). */
-export function decodeOpReturn(scriptHex: string): OpReturnData {
+/** Decodes the script of a data output (hex starting with 6a) into its message. */
+export function decodeMessage(scriptHex: string): MessageData {
   const b = Buffer.from(scriptHex, 'hex');
   const pushes: Buffer[] = [];
   let i = 1;
@@ -295,4 +295,10 @@ export function decodeOpReturn(scriptHex: string): OpReturnData {
     else protocol = 'text';
   }
   return { pushes: pushes.map((p) => p.toString('hex')), text, protocol };
+}
+
+/** A short description of a data output's script for API responses: "data" followed by its pushes. */
+export function messageAsm(scriptHex: string): string {
+  const { pushes } = decodeMessage(scriptHex);
+  return ['data', ...pushes.filter((x) => x.length > 0)].join(' ');
 }

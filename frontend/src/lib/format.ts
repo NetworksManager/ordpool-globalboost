@@ -111,7 +111,7 @@ export function addressTypeName(type: string | null | undefined): string {
     case 'witness_v0_scripthash': return 'P2WSH';
     case 'witness_v1_taproot': return 'P2TR';
     case 'pubkey': return 'P2PK';
-    case 'nulldata': return 'OP_RETURN';
+    case 'nulldata': return 'Data output';
     case 'multisig': return 'Multisig';
     case 'nonstandard': return 'Non-standard';
     case 'witness_unknown': return 'SegWit v2+';

@@ -35,7 +35,11 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
+          npm test
           npm run build
+      - name: Video resizer
+        working-directory: tools/video-resizer
+        run: npm test
 
   images:
     name: Docker images

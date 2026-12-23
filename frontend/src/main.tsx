@@ -19,6 +19,7 @@ import { Mempool } from './pages/Mempool';
 import { Tokens, Brc20Token, RunePage } from './pages/Tokens';
 import { StatsPage } from './pages/Stats';
 import { ApiDocs } from './pages/ApiDocs';
+import { MarketPage, ListingPage, SellPage } from './pages/Market';
 
 // The inscribe tool carries the signing libraries; load it only when it is opened.
 const InscribePage = lazy(() => import('./pages/Inscribe').then((m) => ({ default: m.InscribePage })));
@@ -66,6 +67,9 @@ const router = createBrowserRouter(
         { path: '/news', element: <NewsPage /> },
         { path: '/inscribe', element: <Suspense fallback={<Card><Loading lines={6} /></Card>}><InscribePage /></Suspense> },
         { path: '/ecosystem', element: <EcosystemPage /> },
+        { path: '/market', element: <MarketPage /> },
+        { path: '/market/sell', element: <SellPage /> },
+        { path: '/market/listing/:id', element: <ListingPage /> },
         { path: '/inscription/:id', element: <InscriptionPage /> },
         // ord says "sat"; GlobalBoost says "boost". Old /sat links keep working.
         { path: '/boost/:boost', element: <BoostPage /> },

@@ -1,0 +1,13 @@
+{
+  "name": "@ordpool-globalboost/video-resizer",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Shrinks videos for GlobalBoost inscriptions with HandBrakeCLI, on your own computer",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "resize-video": "./resize-video.mjs" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test test/handbrake.test.mjs"
+  }
+}

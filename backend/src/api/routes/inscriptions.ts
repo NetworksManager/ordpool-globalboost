@@ -71,7 +71,7 @@ export default async function inscriptionRoutes(app: FastifyInstance) {
       : [];
     const parentNumbers = new Map(parents.map((p) => [p.id, p.number]));
     const tip = await one<{ height: number }>('SELECT max(height) AS height FROM blocks');
-    // An inscription sent to an OP_RETURN output is burned.
+    // An inscription sent to an unspendable data output is burned.
     const burned = !r.lost && r.location_txid
       ? !!(await one(`SELECT 1 FROM outputs WHERE txid = $1 AND vout = $2 AND script_type = 'nulldata'`, [r.location_txid, r.location_vout]))
       : false;

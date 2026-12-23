@@ -51,7 +51,7 @@ public REST and WebSocket API.
   of news inscriptions, and the full API response. Related inscriptions (same metaprotocol and family, category, owner, parent,
   delegate, transaction) and previous/next news links are underneath. Unconfirmed reveals get a waiting page that fills in when
   the block arrives.
-- **Live news feed** (`/news`): “Today's Major Events” inscriptions from the Google News RSS flow and OP_RETURN messages, shown
+- **Live news feed** (`/news`): “Today's Major Events” inscriptions from the Google News RSS flow and on-chain messages, shown
   when they enter the mempool and again when they confirm (WebSocket, with polling as a fallback). Filter by category, place,
   text and date, sort by chain order or news date, read by day or as a flat list of events, preview each page in a sandbox.
   News inscriptions are recognised by their metaprotocol, their metadata title, or a dated list of events on an HTML page.
@@ -60,8 +60,14 @@ public REST and WebSocket API.
   preview, the metadata's CBOR size, the fee in boosts, and warnings for ord-globalboost curses. Finish in the GlobalBoost
   Wallet (fields to copy, content and draft to download), or directly in the browser: a one-time Taproot key that never
   leaves the page, a recovery file to download before paying, a commit address watched for the payment, and a reveal signed
-  and broadcast from the page (or a key-path sweep back). It never writes OP_RETURN outputs: those are reserved for the news flow.
+  and broadcast from the page (or a key-path sweep back). It writes inscriptions only: on-chain messages are reserved for the news flow.
   “Inscribe similar” on any inscription page opens it prefilled.
+- **Marketplace** (`/market`): sell and buy inscriptions wallet to wallet. A seller signs an offer in their own wallet, a
+  buyer completes it and pays the seller in the same transaction, and the explorer checks every offer against the chain. It
+  never holds keys or coins. See [docs/MARKETPLACE.md](docs/MARKETPLACE.md).
+- **Media tools for inscribing**: an image resizer in the inscribe page (in the browser, from the BSTY Paper Wallet), and a
+  video resizer built on HandBrake CLI that runs on your own computer
+  ([tools/video-resizer](tools/video-resizer/README.md)).
 - **Ecosystem links** in the header menu, the footer of every page and `/ecosystem`: globalboost.ai, globalboo.st, the wallet and
   its downloads, the paper wallet, Boostr, GlobalBoost Studio, ordinals.globalboost.info, the classic explorer and inscriber,
   developer docs and the Bitbucket repositories.
@@ -106,8 +112,10 @@ public REST and WebSocket API.
 | `frontend/` | Web interface (React, Vite), dark navy and red GlobalBoost theme |
 | `deploy/` | Caddyfile, example `globalboost.conf`, optional node image |
 | `scripts/regtest/` | Tools that create test inscriptions on a regtest node and verify the index |
-| `bitbucket-pipelines.yml` | Tests and builds on Bitbucket for every pull request and push to `main`, and the deploy step |
-| `.github/workflows/` | The same for GitHub Actions, plus container images and optional GitHub Pages |
+| `tools/video-resizer/` | Shrinks videos for inscribing with HandBrake CLI (needs `HandBrakeCLI`, no npm packages) |
+| `docs/` | Marketplace design, mirroring guide, roadmap |
+| `.github/workflows/` | Tests and builds on GitHub Actions, container images, the mirror to Bitbucket and GitLab, optional GitHub Pages |
+| `bitbucket-pipelines.yml` | The same tests on the Bitbucket copy, and its deploy step |
 
 ## Requirements
 
@@ -161,7 +169,7 @@ No node yet? The compose file has an optional node service that builds GlobalBoo
 ### 3. Configure and start the explorer
 
 ```bash
-git clone https://bitbucket.org/globalboost/ordpool-globalboost.git
+git clone https://github.com/NetworksManager/ordpool-globalboost.git
 cd ordpool-globalboost
 cp .env.example .env
 nano .env     # set SITE_ADDRESS, BSTY_RPC_*, POSTGRES_PASSWORD
@@ -203,7 +211,14 @@ needed. They are tagged `ordpool-globalboost-api` and `ordpool-globalboost-web` 
 `WEB_IMAGE` in `.env`). If you publish images to a registry of your own, put their names there and use
 `docker compose pull && docker compose up -d` instead.
 
-### Deploying from Bitbucket
+### Where the code lives
+
+GitHub is the source of truth: <https://github.com/NetworksManager/ordpool-globalboost>. Bitbucket
+(`bitbucket.org/globalboost/ordpool-globalboost`) and GitLab (`gitlab.com/globalboost-group/ordpool-globalboost`)
+are copies that a GitHub Actions workflow keeps in step. Push to GitHub only. Setup is in
+[docs/MIRRORING.md](docs/MIRRORING.md).
+
+### Deploying from the Bitbucket copy
 
 `bitbucket-pipelines.yml` tests and builds every pull request and every push to `main`. After a push to
 `main`, press **Run** on the **Deploy to the server** step in Pipelines (or run **custom: deploy**). It
@@ -224,6 +239,7 @@ Set it up once:
 
 Without `DEPLOY_HOST` the step does nothing. The clone on the server must pull from this Bitbucket
 repository (`git remote set-url origin https://bitbucket.org/globalboost/ordpool-globalboost.git`).
+It receives every commit from GitHub a few seconds after it lands there.
 
 `.github/workflows/deploy.yml` is the GitHub Actions version. It pulls the images that GitHub CI
 publishes to ghcr.io instead of building them, so set `API_IMAGE` and `WEB_IMAGE` to those names if you
@@ -307,7 +323,7 @@ createdb ordpool
 #    a transfer, an inscription lost to fees, a runestone, unconfirmed transactions
 cd scripts/regtest && npm install && RPC_URL=http://127.0.0.1:18443 npx tsx seed.ts && cd ../..
 #    News feed data: the Dec 14 2026 news inscription, a second day, curses, a child, a delegate,
-#    a reinscription, OP_RETURN messages, and unconfirmed items for the live feed
+#    a reinscription, on-chain messages, and unconfirmed items for the live feed
 cd scripts/regtest && RPC_URL=http://127.0.0.1:18443 node news.mjs all && cd ../..
 
 # 4. Backend (indexer + API on port 3000)
@@ -322,7 +338,11 @@ cd frontend && npm install && npm run dev
 Tests:
 
 ```bash
-cd backend && npm test              # parsers, CBOR metadata, news detection, ord curses and charms, teleburn, OP_RETURN
+cd backend && npm test              # parsers, CBOR metadata, news detection, ord curses and charms, teleburn, on-chain messages
+cd frontend && npm test             # image resizer plan and size budget, video command
+cd tools/video-resizer && npm test  # HandBrake settings, bitrate and picture-size plan (no HandBrake needed)
+# Marketplace API against a real PostgreSQL (the database is wiped):
+cd backend && TEST_DATABASE_URL=postgres://ordpool:ordpool@127.0.0.1:5432/ordpool_test npm test
 python3 scripts/regtest/verify.py   # replays the chain with full sat ranges and checks every inscription
 ```
 
@@ -352,6 +372,11 @@ The explorer follows ord where GlobalBoost allows it:
   fee rate) and is rate limited separately.
 - The inscribe tool's keys are made in the browser, kept in memory only (never in local storage or sent to the server), and
   written only to the recovery file the user downloads.
+- The marketplace stores seller-signed offers and nothing else of value: no keys, no coins. Its writes are the offers
+  themselves (verified against the indexed output and the owner's signature before they are stored), delisting with a
+  per-listing code (only its hash is kept), and `POST /api/v1/market/broadcast`, which relays a signed transaction like
+  `/tx` does. What buyers and sellers still have to trust is in [docs/MARKETPLACE.md](docs/MARKETPLACE.md).
+- The image resizer runs in the browser and the video resizer on the user's computer. Neither sends media to the server.
 - Inscription content is untrusted. It is served with `X-Content-Type-Options: nosniff` and
   `Content-Security-Policy: ... sandbox allow-scripts`, so HTML or SVG opened directly runs in an opaque origin. The interface
   embeds HTML only in sandboxed iframes without same-origin access.

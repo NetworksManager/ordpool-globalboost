@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Card, ErrorBox, Loading, Pager } from '../components/ui';
-import { NewsCard, OpReturnRow, EventView } from '../components/News';
+import { NewsCard, MessageRow, EventView } from '../components/News';
 import { useApi, useTitle } from '../lib/hooks';
 import { useLive } from '../lib/live';
-import type { NewsItem, OpReturnItem, Paged } from '../lib/api';
+import type { NewsItem, MessageItem, Paged } from '../lib/api';
 import { num } from '../lib/format';
 
 interface Facet { value: string; count: number }
@@ -36,7 +36,7 @@ export function NewsPage() {
   useTitle('Live news');
   const { feedTick, connected } = useLive();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'opreturn' ? 'opreturn' : 'news';
+  const tab = params.get('tab') === 'messages' ? 'messages' : 'news';
   const view = params.get('view') === 'events' ? 'events' : 'days';
   const page = Number(params.get('page') ?? 0);
   const categories = params.getAll('category');
@@ -76,7 +76,7 @@ export function NewsPage() {
   const news = useApi<Paged<NewsItem>>(tab === 'news' ? `/news?${newsQuery}` : null, [page === 0 ? feedTick : 0]);
   const opq = new URLSearchParams({ page: String(page), limit: '30' });
   if (q) opq.set('q', q);
-  const ops = useApi<Paged<OpReturnItem>>(tab === 'opreturn' ? `/opreturns?${opq}` : null, [page === 0 ? feedTick : 0]);
+  const ops = useApi<Paged<MessageItem>>(tab === 'messages' ? `/messages?${opq}` : null, [page === 0 ? feedTick : 0]);
 
   const facetQuery = new URLSearchParams(filterQuery);
   facetQuery.set('news', '1');
@@ -103,7 +103,7 @@ export function NewsPage() {
           <span className="eyebrow">On-chain, as it happens</span>
           <h1>Live news feed</h1>
           <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
-            “Today’s Major Events” inscriptions from the Google News RSS flow and OP_RETURN messages, shown as soon as they reach the mempool and again when they confirm.
+            “Today’s Major Events” inscriptions from the Google News RSS flow and on-chain messages, shown as soon as they reach the mempool and again when they confirm.
             Every category, place and date is a link.
           </p>
         </div>
@@ -116,8 +116,8 @@ export function NewsPage() {
         <button role="tab" aria-selected={tab === 'news'} className={tab === 'news' ? 'active' : ''} onClick={() => set({ tab: null, page: null })}>
           News inscriptions {news.data && <span className="count">{num(news.data.total)}</span>}
         </button>
-        <button role="tab" aria-selected={tab === 'opreturn'} className={tab === 'opreturn' ? 'active' : ''} onClick={() => set({ tab: 'opreturn', page: null })}>
-          OP_RETURN messages {ops.data && <span className="count">{num(ops.data.total)}</span>}
+        <button role="tab" aria-selected={tab === 'messages'} className={tab === 'messages' ? 'active' : ''} onClick={() => set({ tab: 'messages', page: null })}>
+          Messages {ops.data && <span className="count">{num(ops.data.total)}</span>}
         </button>
       </div>
 
@@ -187,15 +187,15 @@ export function NewsPage() {
             </>
           )}
 
-          {tab === 'opreturn' && (
+          {tab === 'messages' && (
             <Card>
               <p className="small muted" style={{ marginTop: 0 }}>
-                OP_RETURN outputs carry short messages that are not inscriptions. On GlobalBoost they are reserved for the automated news flow for now, so the inscribe tool does not write them.
+                On-chain messages are short notes written into a transaction. They are not inscriptions. On GlobalBoost they are reserved for the automated news flow for now, so the inscribe tool does not write them.
                 Segwit commitments and runestones are left out (runestones are under <Link to="/tokens">Tokens</Link>).
               </p>
               {ops.error && <ErrorBox error={ops.error} />}
-              {!ops.data ? <Loading lines={6} /> : opItems.length === 0 ? <div className="center-msg">No OP_RETURN messages {q ? 'match this search' : 'yet'}.</div> : (
-                <div className="opr-list">{opItems.map((o) => <OpReturnRow key={`${o.txid}:${o.vout}`} item={o} flash={freshOps.has(`${o.txid}:${o.vout}`)} />)}</div>
+              {!ops.data ? <Loading lines={6} /> : opItems.length === 0 ? <div className="center-msg">No messages {q ? 'match this search' : 'yet'}.</div> : (
+                <div className="msg-list">{opItems.map((o) => <MessageRow key={`${o.txid}:${o.vout}`} item={o} flash={freshOps.has(`${o.txid}:${o.vout}`)} />)}</div>
               )}
               {ops.data && ops.data.total > 30 && <Pager page={page} total={ops.data.total} perPage={30} hasNext={(page + 1) * 30 < ops.data.total} onPage={(p) => set({ page: String(p) })} />}
             </Card>

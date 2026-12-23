@@ -7,7 +7,7 @@
  * - reveal key: signs the script path that reveals the inscription
  * - recovery key: the Taproot internal key, so the commit output can be swept
  *   back by key path without revealing anything
- * OP_RETURN outputs are never written here: they are reserved for the news flow.
+ * Message outputs are never written here: they are reserved for the news flow.
  */
 import * as btc from '@scure/btc-signer';
 import { p2tr_ord_reveal, OutOrdinalReveal, type Inscription } from 'micro-ordinals';

@@ -51,7 +51,17 @@ const GROUPS: [string, [string, string, string?][]][] = [
   ]],
   ['Live news feed', [
     ['/api/v1/news?category=&location=&q=&dateFrom=&dateTo=&sort=number|date&order=desc&page=0&limit=20', '“Today’s Major Events” style inscriptions with their events; unconfirmed ones in "pending" on the first page.'],
-    ['/api/v1/opreturns?q=&page=0&limit=25', 'OP_RETURN messages decoded as text where possible (segwit commitments and runestones left out); unconfirmed ones in "pending".'],
+    ['/api/v1/messages?q=&page=0&limit=25', 'On-chain messages decoded as text where possible (segwit commitments and runestones left out); unconfirmed ones in "pending".'],
+  ]],
+  ['Marketplace', [
+    ['/api/v1/market/listings?status=active&kind=&collection=&metaprotocol=&seller=&q=&minPrice=&maxPrice=&sort=newest&page=0&limit=24', 'Listings with the inscription card, price in boosts, seller and whether a purchase is pending; "floor" is the lowest price under the same filters. status: active, sold, moved or delisted. sort: newest, oldest, price_asc, price_desc or number.'],
+    ['/api/v1/market/listings/:id', 'One listing with the seller-signed offer (PSBT), "verified" (re-checked against the chain for this response) and every inscription on the offered output.'],
+    ['/api/v1/market/inscription/:id', 'The active listing of an inscription and its earlier ones.'],
+    ['/api/v1/market/sell/prepare?inscription=&price=&payout=', 'The unsigned offer for the owner to sign with SINGLE|ANYONECANPAY.'],
+    ['/api/v1/market/listings', 'List an inscription: send {"inscription": "<id>", "psbt": "<signed offer>"}; returns the listing id and a manage code.', 'POST'],
+    ['/api/v1/market/listings/:id/delist', 'Hide a listing: send {"token": "<manage code>"}. The signed offer itself stays valid until the inscription moves.', 'POST'],
+    ['/api/v1/market/listings/:id/buy', 'The purchase transaction for the buyer to sign: send {"payFrom", "receive", "feeRate"}; returns the PSBT and the cost breakdown.', 'POST'],
+    ['/api/v1/market/broadcast', 'Broadcast a signed purchase: send {"signed": "<PSBT or raw transaction>"}; returns {"txid"}.', 'POST'],
   ]],
   ['Broadcasting', [
     ['/api/v1/tx', 'Broadcast a signed transaction: send {"hex": "..."}; returns {"txid": "..."}. Rate limited.', 'POST'],
@@ -78,7 +88,7 @@ export function ApiDocs() {
         <p style={{ marginTop: 0 }}>
           All endpoints are public and return JSON; all but broadcasting are read-only. Amounts are in boosts (1 BSTY = 100,000,000 boosts) and fee rates in boost/vB; times are Unix seconds.
           Field names that come from ord keep ord&apos;s spelling for compatibility with the GlobalBoost Wallet and ord tools: <code>sat</code> is the boost number, <code>satInfo</code> its details, <code>satpoint</code> the boost point, <code>firstSat</code> a block&apos;s first boost.
-          Live updates are pushed over a WebSocket at <code>/api/v1/ws</code> (messages of type <code>blocks</code>, <code>mempool</code> and <code>feed</code>, the last when a news inscription or OP_RETURN message enters the mempool).
+          Live updates are pushed over a WebSocket at <code>/api/v1/ws</code> (messages of type <code>blocks</code>, <code>mempool</code> and <code>feed</code>, the last when a news inscription or on-chain message enters the mempool).
         </p>
         <pre className="code">{`curl ${base}/api/v1/blocks/tip
 curl ${base}/api/v1/address/<address>/utxo

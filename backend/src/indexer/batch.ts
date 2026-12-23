@@ -21,7 +21,7 @@ import { toSats, type RpcBlock, type RpcTx } from '../lib/rpc.js';
 export const TX_FLAG = {
   INSCRIPTION: 1,
   RUNESTONE: 2,
-  OP_RETURN: 4,
+  MESSAGE: 4,
   SEGWIT: 8,
   TAPROOT: 16,
   RBF: 32,
@@ -214,7 +214,7 @@ export class BatchWriter {
           spentVin: null,
           spentHeight: null,
         };
-        if (o.scriptPubKey.type === 'nulldata') flags |= TX_FLAG.OP_RETURN;
+        if (o.scriptPubKey.type === 'nulldata') flags |= TX_FLAG.MESSAGE;
         this.newOutputs.set(key(tx.txid, n), row);
         if (address) {
           const a = perAddress.get(address) ?? { type: o.scriptPubKey.type, received: 0, sent: 0 };

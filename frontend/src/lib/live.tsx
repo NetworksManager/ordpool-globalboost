@@ -10,7 +10,7 @@ interface LiveState {
   /** Increases every time a new block arrives; pages use it to refresh. */
   blockTick: number;
   /**
-   * Increases when a news inscription or OP_RETURN message enters the mempool, when a
+   * Increases when a news inscription or on-chain message enters the mempool, when a
    * block arrives, and on every fallback poll; the live feed reloads on it.
    */
   feedTick: number;

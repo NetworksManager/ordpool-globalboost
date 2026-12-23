@@ -1,6 +1,6 @@
 // News feed test data for a GlobalBoost regtest node: the Dec 14 2026 "Today's Major Events"
 // inscription with its exact metadata (cursed on ord-globalboost), a second day, two envelopes in
-// one input, a child, a delegate, a reinscription, OP_RETURN messages, and an unconfirmed news
+// one input, a child, a delegate, a reinscription, on-chain messages, and an unconfirmed news
 // inscription and message for the live feed.
 //
 //   RPC_URL=http://127.0.0.1:18443 RPC_USER=... RPC_PASSWORD=... WALLET=miner node news.mjs all
@@ -127,11 +127,11 @@ const scenarios = {
       { tags: { contentType: 'application/json' }, body: utf8.decode('{"second":true}') },
     ], outputs: [{ address: me.address, amount: 10_000 }, { address: me.address, amount: 10_000 }] });
     await mine();
-    // OP_RETURN text message.
+    // On-chain text message.
     const raw = await rpc('createrawtransaction', [[], [{ data: Buffer.from('GlobalBoost news: regtest headline').toString('hex') }]]);
     const funded = await rpc('fundrawtransaction', [raw]);
     const signed = await rpc('signrawtransactionwithwallet', [funded.hex]);
-    r.opreturn = await rpc('sendrawtransaction', [signed.hex]);
+    r.message = await rpc('sendrawtransaction', [signed.hex]);
     await mine();
     state.basic = r;
     save();
@@ -184,11 +184,11 @@ const scenarios = {
       inscriptions: [{ tags: { contentType: 'text/html;charset=utf-8', metaprotocol: "Today's Events – December 16, 2026 | GlobalBoost Ordinal", metadata: { date: '2026-12-16', timezone: 'UTC', title: "Today's Major Events", events: [{ category: 'Science', location: 'Geneva, Switzerland', summary: 'A pending test event.', title: 'Pending headline' }] } }, body: html('Pending news') }],
       outputs: [{ address: me.address, amount: 10_000 }],
     });
-    const raw = await rpc('createrawtransaction', [[], [{ data: Buffer.from('Breaking (unconfirmed): regtest OP_RETURN').toString('hex') }]]);
+    const raw = await rpc('createrawtransaction', [[], [{ data: Buffer.from('Breaking (unconfirmed): regtest message').toString('hex') }]]);
     const funded = await rpc('fundrawtransaction', [raw]);
     const signed = await rpc('signrawtransactionwithwallet', [funded.hex]);
     const op = await rpc('sendrawtransaction', [signed.hex]);
-    state.pending = { news: r, opreturn: op };
+    state.pending = { news: r, message: op };
     save();
     console.log(JSON.stringify(state.pending, null, 1));
   },

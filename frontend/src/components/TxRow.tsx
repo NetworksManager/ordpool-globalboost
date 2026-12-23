@@ -10,7 +10,7 @@ export function TxBadges({ flags, inscriptions = 0 }: { flags: number; inscripti
       {(flags & TX_FLAG.RUNESTONE) !== 0 && <Badge tone="purple">runestone</Badge>}
       {(flags & TX_FLAG.TAPROOT) !== 0 && <Badge tone="navy">taproot</Badge>}
       {(flags & TX_FLAG.SEGWIT) !== 0 && (flags & TX_FLAG.TAPROOT) === 0 && <Badge>segwit</Badge>}
-      {(flags & TX_FLAG.OP_RETURN) !== 0 && (flags & TX_FLAG.RUNESTONE) === 0 && <Badge>OP_RETURN</Badge>}
+      {(flags & TX_FLAG.MESSAGE) !== 0 && (flags & TX_FLAG.RUNESTONE) === 0 && <Badge>Message</Badge>}
       {(flags & TX_FLAG.RBF) !== 0 && <Badge tone="amber">RBF</Badge>}
     </>
   );
@@ -21,7 +21,7 @@ function Io({ io, highlight, isInput }: { io: IoSummary; highlight?: string; isI
     <div className={`io-item ${highlight && io.address === highlight ? 'highlight' : ''}`}>
       <div className="line">
         <span className="addr">
-          {io.type === 'nulldata' ? <span className="dim">OP_RETURN</span> : <AddressLink address={io.address} />}
+          {io.type === 'nulldata' ? <span className="dim">Message</span> : <AddressLink address={io.address} />}
         </span>
         <span className="val"><Amount boosts={io.value} unit={false} /></span>
       </div>

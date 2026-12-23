@@ -1,12 +1,15 @@
 # Ordpool GlobalBoost on Bitbucket Pipelines.
 #
+# GitHub (github.com/NetworksManager/ordpool-globalboost) is the source of truth; this
+# repository is a copy that GitHub pushes to (docs/MIRRORING.md). Do not commit here.
+#
 # Every pull request and every push to main type-checks, tests and builds the back end and
 # builds the front end, as the test job in .github/workflows/ci.yml does. Nothing here runs a
 # GlobalBoost node or mines.
 #
 # Deploying: after a push to main, press Run on "Deploy to the server" (or run
 # "custom: deploy"). It connects to the server over SSH and runs git pull and
-# docker compose up -d --build. Set it up once (README, "Deploying from Bitbucket"):
+# docker compose up -d --build. Set it up once (README, "Deploying from the Bitbucket copy"):
 #   Repository settings > Pipelines > SSH keys: a key pair, the public key in the server's
 #     ~/.ssh/authorized_keys, and the server's host key under Known hosts.
 #   Repository settings > Repository variables: DEPLOY_HOST, DEPLOY_USER, and optionally
@@ -14,7 +17,8 @@
 # Without DEPLOY_HOST the step does nothing.
 #
 # Every push to main and every tag is also copied to gitlab.com/globalboost-group (the
-# "Copy to GitLab" step). If GitLab is unreachable and that step fails, "custom: deploy"
+# "Copy to GitLab" step). GitHub now pushes to GitLab itself, so this step can be retired by
+# removing the GITLAB_TOKEN workspace variable. If GitLab is unreachable and that step fails, "custom: deploy"
 # still deploys.
 
 image: node:22
@@ -44,7 +48,10 @@ definitions:
           - npm run build
           - cd ../frontend
           - npm ci --no-audit --no-fund
+          - npm test
           - npm run build
+          - cd ../tools/video-resizer
+          - npm test
 
     - step: &deploy
         name: Deploy to the server

@@ -105,7 +105,7 @@ function OutputItem({ o }: { o: any }) {
   return (
     <div className={`io-item ${o.inscriptions?.length ? 'highlight' : ''}`}>
       <div className="line">
-        <span className="addr">{o.type === 'nulldata' ? <span className="mono">OP_RETURN</span> : <AddressLink address={o.address} />}</span>
+        <span className="addr">{o.type === 'nulldata' ? <span className="mono">Message</span> : <AddressLink address={o.address} />}</span>
         <span className="val"><Amount boosts={o.value} unit={false} /></span>
       </div>
       <div className="line tiny dim">
@@ -116,6 +116,7 @@ function OutputItem({ o }: { o: any }) {
       {o.inscriptions?.length > 0 && (
         <div className="row tiny">holds {o.inscriptions.map((i: any) => <Link key={i.id} to={`/inscription/${i.id}`} className="badge red">◈ #{i.number}{i.offset ? ` @${i.offset}` : ''}</Link>)}</div>
       )}
+      {o.message?.text && <p className="msg-text small" style={{ margin: '6px 0 0' }}>{o.message.text}</p>}
       <details>
         <summary>Script</summary>
         <pre>{o.asm}</pre>
