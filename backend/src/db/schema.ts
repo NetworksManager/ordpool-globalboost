@@ -244,4 +244,40 @@ CREATE INDEX market_listings_inscription ON market_listings (inscription_id, cre
 CREATE INDEX market_listings_seller ON market_listings (seller, status);
 `,
   },
+  {
+    version: 4,
+    name: 'atomic swap notice board',
+    sql: `
+-- An offer is the text GlobalBoost Burner makes for an atomic swap (hash-timelock) between
+-- BSTY and BTC, LTC or DOGE. The board shows it until it expires or its maker closes it.
+-- It holds no key and no coin; amounts are in the smallest unit of each coin.
+CREATE TABLE swap_offers (
+  id           bigserial PRIMARY KEY,
+  hash         text NOT NULL UNIQUE,
+  payload      text NOT NULL,
+  give_net     text NOT NULL,
+  give_amount  bigint NOT NULL,
+  want_net     text NOT NULL,
+  want_amount  bigint NOT NULL,
+  expires_at   timestamptz NOT NULL,
+  taker_window integer NOT NULL,
+  gap          integer NOT NULL,
+  manage_hash  text NOT NULL,
+  status       text NOT NULL DEFAULT 'open',
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  closed_at    timestamptz
+);
+CREATE INDEX swap_offers_open ON swap_offers (give_net, want_net, expires_at) WHERE status = 'open';
+
+-- A taker's answer (the terms the burner makes when an offer is taken). Only the maker reads them.
+CREATE TABLE swap_answers (
+  id           bigserial PRIMARY KEY,
+  offer_id     bigint NOT NULL REFERENCES swap_offers (id) ON DELETE CASCADE,
+  payload      text NOT NULL,
+  taker_refund timestamptz NOT NULL,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (offer_id, payload)
+);
+`,
+  },
 ];

@@ -11,7 +11,11 @@ import { api, apiPost, type InscriptionCard, type Listing, type ListingDetail, t
 import { useApi, useTitle } from '../lib/hooks';
 import { useLive } from '../lib/live';
 import { bsty, COIN, num } from '../lib/format';
-import { ordInscriptionUrl } from '../lib/links';
+import { ECO, ordInscriptionUrl } from '../lib/links';
+import { useBurner } from '../lib/site';
+import { BurnerLink, BurnerStrip } from '../components/Burner';
+import { linkOrNull } from '../lib/burner';
+import { GetBstyCard } from '../components/BstyMarket';
 
 const KINDS: [string, string][] = [['', 'Everything'], ['image', 'Images'], ['video', 'Video'], ['audio', 'Audio'], ['html', 'HTML'], ['text', 'Text'], ['json', 'JSON'], ['svg', 'SVG'], ['model', '3D'], ['pdf', 'PDF'], ['other', 'Other']];
 const SORTS: [string, string][] = [['newest', 'Newest'], ['price_asc', 'Lowest price'], ['price_desc', 'Highest price'], ['number', 'Inscription number']];
@@ -79,6 +83,7 @@ export function MarketPage() {
   }, [params, page]);
   const list = useApi<Paged<Listing> & { floor: number | null }>(`/market/listings?${query}`, [blockTick]);
   const sold = params.get('status') === 'sold';
+  const burner = useBurner();
 
   return (
     <>
@@ -93,6 +98,12 @@ export function MarketPage() {
         </div>
         <div className="nav-arrows"><Link className="btn primary" to="/market/sell">Sell</Link></div>
       </div>
+      <BurnerStrip
+        title="Buy and sell in a few taps with the burner wallet"
+        actions={<><BurnerLink to={burner.market} className="btn primary">Open this market in Burner</BurnerLink><BurnerLink to={burner.ordinals} className="btn">Sell from Burner</BurnerLink></>}
+      >
+        GlobalBoost Burner speaks this market's protocol: it signs the same offers and completes the same purchases, with no console and nothing to paste. Every listing's page has a <b>Buy in Burner</b> button. The <a href={ECO.wallet} target="_blank" rel="noopener">GlobalBoost Wallet ↗</a> on the desktop buys and sells here too.
+      </BurnerStrip>
       <Card>
         <div className="market-filters">
           <label className="field"><span className="label">Kind</span>
@@ -129,6 +140,7 @@ export function MarketPage() {
           </>
         )}
       </Card>
+      <GetBstyCard title="Need BSTY to buy?" blurb="Prices here are in BSTY. Three ways to get some, from no trust needed to an exchange account." />
     </>
   );
 }
@@ -217,6 +229,52 @@ function BuyPanel({ listing }: { listing: ListingDetail }) {
   );
 }
 
+type BuyWith = 'burner' | 'wallet' | 'console';
+
+/** Buying a listing: with the burner (fewest steps), the desktop wallet, or a console. */
+function BuyWays({ listing }: { listing: ListingDetail }) {
+  const burner = useBurner();
+  const [way, setWay] = useState<BuyWith>('burner');
+  const buyLink = linkOrNull(() => burner.listing(listing.id));
+  return (
+    <>
+      <div className="tabs" role="tablist" style={{ marginBottom: 12 }}>
+        <button role="tab" aria-selected={way === 'burner'} className={way === 'burner' ? 'active' : ''} onClick={() => setWay('burner')}>Burner wallet</button>
+        <button role="tab" aria-selected={way === 'wallet'} className={way === 'wallet' ? 'active' : ''} onClick={() => setWay('wallet')}>GlobalBoost Wallet</button>
+        <button role="tab" aria-selected={way === 'console'} className={way === 'console' ? 'active' : ''} onClick={() => setWay('console')}>Console (PSBT)</button>
+      </div>
+      {way === 'burner' && (
+        <div>
+          {buyLink && <BurnerLink to={buyLink} className="btn primary">Buy in Burner for {bsty(listing.price)} BSTY</BurnerLink>}
+          <ol className="small steps" style={{ marginTop: 12 }}>
+            <li>The burner opens on this listing. It asks once per visit before it looks at the market.</li>
+            <li>Press <b>Buy</b>, then <b>Review</b>. The burner checks every line of the purchase against the signed offer, and builds it again from the checked numbers.</li>
+            <li>Hold to sign and send. The inscription is yours with the next block.</li>
+          </ol>
+          <p className="small muted">A purchase needs three separate coins at one address. A burner that was filled once has one: it then offers <b>Make small coins</b>, which costs a network fee and one block.</p>
+          <p className="small dim" style={{ marginBottom: 0 }}>
+            No burner yet? <BurnerLink to={burner.home} className="">Create one</BurnerLink>, then <Link to="/swap">get BSTY</Link>. The listing number is this explorer's, so the burner has to point at this explorer (it does unless you changed its settings).
+          </p>
+        </div>
+      )}
+      {way === 'wallet' && (
+        <div>
+          <ol className="small steps">
+            <li>Open the GlobalBoost Wallet and go to <b>Ordinals</b>, then the market.</li>
+            <li>Find listing <b>{listing.id}</b>{listing.inscription ? <> (inscription #{listing.inscription.number.toLocaleString()})</> : null} and buy it there. The wallet signs with your own node; there is nothing to paste.</li>
+          </ol>
+          <div className="row">
+            <a className="btn sm" href={ECO.wallet} target="_blank" rel="noopener">Get the wallet ↗</a>
+            <a className="btn sm" href={ECO.walletDownloads} target="_blank" rel="noopener">Downloads ↗</a>
+          </div>
+          <p className="small dim" style={{ marginBottom: 0 }}>The wallet runs its own node, checks every block itself and can connect over Tor.</p>
+        </div>
+      )}
+      {way === 'console' && <BuyPanel listing={listing} />}
+    </>
+  );
+}
+
 export function ListingPage() {
   const { id } = useParams();
   const { blockTick } = useLive();
@@ -274,7 +332,7 @@ export function ListingPage() {
               </ul>
             ) : <p className="muted" style={{ margin: 0 }}>This listing is closed: {(STATUS_TEXT[l.status] ?? l.status).toLowerCase()}.</p>}
           </Card>
-          {l.status === 'active' && l.verified && !l.pending && <Card title="Buy"><BuyPanel listing={l} /></Card>}
+          {l.status === 'active' && l.verified && !l.pending && <Card title="Buy" more={<Link to="/swap">Need BSTY? ›</Link>}><BuyWays listing={l} /></Card>}
           {l.status === 'active' && (
             <Card title="Your listing?">
               <p className="small muted" style={{ marginTop: 0 }}>Delisting hides the offer here. To cancel it for good, send the inscription to a new address of yours: that makes the signed offer worthless.</p>
@@ -296,6 +354,7 @@ export function SellPage() {
   useTitle('Sell an inscription');
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const burner = useBurner();
   const [inscription, setInscription] = useState(params.get('inscription') ?? '');
   const [price, setPrice] = useState('');
   const [payout, setPayout] = useState('');
@@ -305,6 +364,8 @@ export function SellPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const boosts = parseBsty(price);
+  // With a full inscription id typed, the button goes straight to that inscription in the burner.
+  const sellLink = linkOrNull(() => burner.inscription(inscription));
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -331,7 +392,17 @@ export function SellPage() {
           <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>You sign an offer in your own wallet. It says: this inscription may be taken by any transaction that pays me this price. Nothing moves until a buyer pays, and you can withdraw by moving the inscription.</p>
         </div>
       </div>
-      <Card>
+      {!done && (
+        <BurnerStrip
+          title="The shortest way: sell from the wallet that holds it"
+          actions={sellLink
+            ? <BurnerLink to={sellLink} className="btn primary">Sell this one in Burner</BurnerLink>
+            : <BurnerLink to={burner.ordinals} className="btn primary">Choose one in Burner</BurnerLink>}
+        >
+          In GlobalBoost Burner: open the inscription, tap <b>Sell</b>, type a price, and hold. The burner signs the same offer this page prepares and lists it here, and it remembers the manage code for you. Something you just created can be priced before its first block. The <a href={ECO.wallet} target="_blank" rel="noopener">GlobalBoost Wallet ↗</a> sells from its Ordinals screen in the same way. The steps below are for a wallet console.
+        </BurnerStrip>
+      )}
+      <Card title={done ? undefined : 'With a wallet console'}>
         {done ? (
           <>
             <div className="notice"><strong>Listed.</strong> <Link to={`/market/listing/${done.id}`}>See your listing</Link></div>

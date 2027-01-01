@@ -9,6 +9,9 @@ import { useLive } from '../lib/live';
 import { contentUrl, type Brc20, type Charm, type ContentKind, type InscriptionCard, type NewsEvent } from '../lib/api';
 import { bytes, dateTime, num } from '../lib/format';
 import { exploreUrl, newsUrl, metaprotocolFamily, ordInscriptionUrl } from '../lib/links';
+import { BurnerLink } from '../components/Burner';
+import { useBurner } from '../lib/site';
+import { linkOrNull } from '../lib/burner';
 
 export interface InscriptionDetail {
   id: string;
@@ -193,6 +196,7 @@ function RelatedSection({ title, group, more }: { title: ReactNode; group: Relat
 export function InscriptionPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const burner = useBurner();
   const { blockTick } = useLive();
   const { data: d, error } = useApi<InscriptionDetail>(`/inscription/${encodeURIComponent(id)}`, [blockTick]);
   const transfers = useApi<Transfer[]>(d ? `/inscription/${d.id}/transfers` : null, [blockTick]);
@@ -267,6 +271,8 @@ export function InscriptionPage() {
     ...(d.teleburn?.ethereum ? [['Ethereum teleburn', <Hash key="tb" value={d.teleburn.ethereum} shorten={8} />] as [ReactNode, ReactNode]] : []),
   ];
 
+  const inBurner = linkOrNull(() => burner.inscription(d.id));
+
   return (
     <>
       <div className="page-head">
@@ -318,6 +324,7 @@ export function InscriptionPage() {
         <Link className="btn sm" to={`/inscribe?from=${d.id}`}>Inscribe similar</Link>
         <Link className="btn sm" to="/inscribe">Create new</Link>
         <a className="btn sm" href={ordInscriptionUrl(d.id)} target="_blank" rel="noopener">View on ord explorer ↗</a>
+        {!d.lost && inBurner && <BurnerLink to={inBurner} className="btn sm" title="Opens this inscription in GlobalBoost Burner. If your burner holds it, Sell and Send are there.">Open in Burner</BurnerLink>}
         {d.isNews && <Link className="btn sm" to="/news">Live news feed</Link>}
       </div>
 

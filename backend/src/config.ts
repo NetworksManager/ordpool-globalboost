@@ -96,9 +96,51 @@ export const config = {
     enabled: envBool('MARKET_ENABLED', true),
   },
 
+  /** GlobalBoost Burner, the browser wallet the explorer hands off to (docs/BURNER.md). */
+  burner: {
+    url: env('BURNER_URL', 'https://burner.globalboost.ai/'),
+  },
+
+  /** Getting BSTY: the three ways on /swap (docs/SWAP.md). None of them gives the explorer a key or a coin. */
+  swap: {
+    simpleswap: {
+      /** Affiliate API key from partners.simpleswap.io. Empty: the SimpleSwap part of /swap is off. Never sent to browsers. */
+      apiKey: process.env.SIMPLESWAP_API_KEY || '',
+      /** SimpleSwap gives fiat (card) exchanges a key of their own. Empty: no fiat currencies are offered. */
+      fiatApiKey: process.env.SIMPLESWAP_FIAT_API_KEY || '',
+      apiUrl: env('SIMPLESWAP_API_URL', 'https://api.simpleswap.io'),
+      timeoutMs: envInt('SIMPLESWAP_TIMEOUT_MS', 15_000),
+      /** Pass the visitor's internet address on to SimpleSwap (x-client-ip). Off by default: SimpleSwap then only sees this server. */
+      forwardClientIp: envBool('SIMPLESWAP_FORWARD_CLIENT_IP', false),
+    },
+    biconomy: {
+      /** Public market data only (price, order book). No key is used and no order is ever placed. */
+      enabled: envBool('BICONOMY_ENABLED', true),
+      apiUrl: env('BICONOMY_API_URL', 'https://api.biconomy.com'),
+      symbol: env('BICONOMY_SYMBOL', 'BSTY_USDT'),
+      tradeUrl: env('BICONOMY_TRADE_URL', 'https://www.biconomy.com/exchange/BSTY_USDT'),
+      timeoutMs: envInt('BICONOMY_TIMEOUT_MS', 10_000),
+    },
+    board: {
+      /** Notice board for atomic swap offers made in GlobalBoost Burner. */
+      enabled: envBool('SWAP_BOARD_ENABLED', true),
+      /** Most offers shown as open at one time. New ones are refused above it. */
+      maxOpen: envInt('SWAP_BOARD_MAX_OPEN', 500),
+    },
+  },
+
+  privacy: {
+    /** Whether the web server keeps an access log (ACCESS_LOG in .env, read by Caddy too). The site says what is true. */
+    accessLog: (process.env.ACCESS_LOG || 'discard').trim().toLowerCase() !== 'discard',
+    /** The explorer's onion address, if the operator runs one. Shown on the privacy page. */
+    onionUrl: process.env.ONION_URL || '',
+  },
+
   site: {
     name: env('SITE_NAME', 'Ordpool GlobalBoost'),
     publicUrl: env('PUBLIC_URL', 'https://ordpool.globalboost.ai'),
+    /** Release of this code. Kept equal to package.json by a test. */
+    release: '1.3.0',
   },
 };
 
