@@ -318,7 +318,7 @@ All settings are environment variables (see [`.env.example`](.env.example) for e
 | `MARKET_ENABLED` | `true` | The marketplace API |
 | `BURNER_URL` | `https://burner.globalboost.ai/` | The burner wallet the buttons open ([docs/BURNER.md](docs/BURNER.md)) |
 | `SIMPLESWAP_API_KEY` | | Affiliate key from partners.simpleswap.io. Empty: SimpleSwap is off on `/swap`. Stays on the server |
-| `SIMPLESWAP_FIAT_API_KEY` | | SimpleSwap's separate key for card and bank exchanges (optional) |
+| `SIMPLESWAP_FIAT_API_KEY` | | Key for card and bank exchanges: type Fiat or All types (optional) |
 | `SIMPLESWAP_FORWARD_CLIENT_IP` | `false` | Tell SimpleSwap the visitor's internet address |
 | `BICONOMY_ENABLED` / `BICONOMY_SYMBOL` / `BICONOMY_TRADE_URL` | `true` / `BSTY_USDT` / Biconomy's page | The exchange card on `/swap`. Public prices only, no key |
 | `SWAP_BOARD_ENABLED` / `SWAP_BOARD_MAX_OPEN` | `true` / `500` | The atomic swap notice board |

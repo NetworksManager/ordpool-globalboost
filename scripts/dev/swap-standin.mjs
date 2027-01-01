@@ -120,9 +120,10 @@ createServer((req, res) => {
       const publicId = Math.random().toString(36).slice(2, 12);
       const deposit = p.from.ticker === 'btc' ? 'bc1qstandindepositaddressxxxxxxxxxxxxxxxxxxxxx' : `${p.from.ticker}-standin-deposit-${publicId}`;
       const body = {
-        id: publicId, publicId, type: b.fixed ? 'fixed' : 'floating', timestamp: new Date().toISOString(), validUntil: null,
+        id: publicId, type: b.fixed ? 'fixed' : 'floating', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), validUntil: null,
         tickerFrom: p.from.ticker, networkFrom: p.from.network, tickerTo: p.to.ticker, networkTo: p.to.network,
-        amountFrom: String(b.amount), amountTo: String(quote(p, amount)),
+        // As in SimpleSwap's reference: expectedAmount is what was asked for, amountFrom what has arrived.
+        expectedAmount: String(b.amount), amountFrom: '0', amountTo: String(quote(p, amount)),
         addressFrom: p.from.isFiat ? null : deposit, extraIdFrom: p.from.hasExtraId ? '12345' : '',
         addressTo: b.addressTo, extraIdTo: b.extraIdTo || '', userRefundAddress: b.userRefundAddress, userRefundExtraId: b.userRefundExtraId,
         redirectUrl: p.from.isFiat ? 'https://example.com/standin-payment-page' : null,

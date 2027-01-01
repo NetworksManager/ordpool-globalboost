@@ -9,9 +9,10 @@
  * explorer, with the swap.
  *
  * The API: https://api.simpleswap.io/v3, key in the x-api-key header. Answers
- * come as {"result": ..., "traceId": "..."}. Field names are read leniently
- * (camelCase or snake_case), because only the request side is documented in
- * SimpleSwap's public guide.
+ * come as {"result": ..., "traceId": "..."}. Requests and the fields read here
+ * follow SimpleSwap's API reference (https://api.simpleswap.io/docs); answers
+ * are still read leniently (camelCase or snake_case), so a renamed field shows
+ * as a gap on the page and not as a crash.
  */
 
 /** A failure that can be shown. `status` is what the explorer's API answers with. */
@@ -132,14 +133,19 @@ export function normalizeCurrency(v: unknown): SwapCurrency | null {
   const ticker = str(pick(v, 'ticker', 'symbol'))?.toLowerCase();
   const network = str(pick(v, 'network'))?.toLowerCase();
   if (!ticker || !network || !TICKER.test(ticker) || !TICKER.test(network)) return null;
+  // A currency SimpleSwap has switched off is not offered.
+  if (v.enabled === false) return null;
+  const hasExtra = pick(v, 'hasExtraId', 'has_extra_id');
   const extraName = str(pick(v, 'extraId', 'extra_id'), 40);
+  // hasExtraId decides; the label alone only counts when the flag is missing.
+  const hasExtraId = typeof hasExtra === 'boolean' ? hasExtra : !!extraName;
   return {
     ticker,
     network,
     name: str(pick(v, 'name'), 80) ?? ticker.toUpperCase(),
     isFiat: pick(v, 'isFiat', 'is_fiat') === true,
-    hasExtraId: pick(v, 'hasExtraId', 'has_extra_id') === true || !!extraName,
-    extraIdName: extraName,
+    hasExtraId,
+    extraIdName: hasExtraId ? extraName : null,
     precision: typeof v.precision === 'number' && Number.isInteger(v.precision) && v.precision >= 0 && v.precision <= 30 ? v.precision : null,
     addressRegex: str(pick(v, 'validationAddress', 'validation_address'), 500),
     extraIdRegex: str(pick(v, 'validationExtra', 'validation_extra'), 500),
@@ -178,7 +184,9 @@ export function normalizeExchange(v: unknown): SwapExchange {
     from: {
       ticker: str(pick(v, 'tickerFrom', 'ticker_from', 'currency_from'), 40)?.toLowerCase() ?? '',
       network: str(pick(v, 'networkFrom', 'network_from'), 40)?.toLowerCase() ?? '',
-      amount: str(pick(v, 'amountFrom', 'amount_from', 'expected_amount')),
+      // expectedAmount is what was asked for when the exchange was made (the amount to send, as
+      // this client never asks in reverse); amountFrom is what has arrived, and is empty before that.
+      amount: positive(pick(v, 'expectedAmount', 'expected_amount')) ?? positive(pick(v, 'amountFrom', 'amount_from')),
       depositAddress: str(pick(v, 'addressFrom', 'address_from', 'deposit_address')),
       depositExtraId: str(pick(v, 'extraIdFrom', 'extra_id_from')),
       tx: str(pick(v, 'txFrom', 'tx_from')),
@@ -186,7 +194,7 @@ export function normalizeExchange(v: unknown): SwapExchange {
     to: {
       ticker: str(pick(v, 'tickerTo', 'ticker_to', 'currency_to'), 40)?.toLowerCase() ?? '',
       network: str(pick(v, 'networkTo', 'network_to'), 40)?.toLowerCase() ?? '',
-      amount: str(pick(v, 'amountTo', 'amount_to')),
+      amount: positive(pick(v, 'amountTo', 'amount_to')),
       address: str(pick(v, 'addressTo', 'address_to')),
       extraId: str(pick(v, 'extraIdTo', 'extra_id_to')),
       tx: str(pick(v, 'txTo', 'tx_to')),
@@ -198,6 +206,12 @@ export function normalizeExchange(v: unknown): SwapExchange {
     validUntil: str(pick(v, 'validUntil', 'valid_until')),
     redirectUrl: safeUrl(pick(v, 'redirectUrl', 'redirect_url')),
   };
+}
+
+/** An amount that is there and more than nothing ("0" and "" before a deposit count as not there). */
+function positive(v: unknown): string | null {
+  const s = str(v, 60);
+  return s && Number(s) > 0 ? s : null;
 }
 
 /** Only https links are passed on to a page. */
@@ -369,6 +383,8 @@ export class SimpleSwap {
   /** Starts an exchange. SimpleSwap answers with the address to send the coins to. */
   async create(r: CreateRequest, clientIp?: string | null): Promise<SwapExchange> {
     const fiat = await this.isFiat(r.from, r.to);
+    // Optional fields are left out when there is nothing to say (JSON drops undefined). No customFee:
+    // the commission is the one set for the key in SimpleSwap's partner dashboard.
     const body = {
       fixed: r.fixed,
       tickerFrom: r.from.ticker,
@@ -378,13 +394,15 @@ export class SimpleSwap {
       networkTo: r.to.network,
       reverse: false,
       addressTo: r.addressTo,
-      extraIdTo: r.extraIdTo ?? '',
-      userRefundAddress: r.refundAddress || null,
-      userRefundExtraId: r.refundExtraId || null,
-      rateId: r.rateId ?? null,
-      customFee: null,
+      extraIdTo: r.extraIdTo || undefined,
+      userRefundAddress: r.refundAddress || undefined,
+      userRefundExtraId: r.refundExtraId || undefined,
+      rateId: r.rateId || undefined,
     };
-    return normalizeExchange(await this.call('POST', '/v3/exchanges', { body, fiat, clientIp }));
+    const made = normalizeExchange(await this.call('POST', '/v3/exchanges', { body, fiat, clientIp }));
+    // The amount to send is the one just asked for, should the answer leave it out.
+    if (!made.from.amount) made.from.amount = r.amount;
+    return made;
   }
 
   /** One exchange made with this explorer's key. Asked at most every five seconds. */

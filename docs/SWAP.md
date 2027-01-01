@@ -165,18 +165,23 @@ The site owner has to make a key:
 
 1. Sign up at <https://partners.simpleswap.io> (the SimpleSwap Affiliate
    Program).
-2. Open **API** in the web tools and create a key. The reward is 0.4% by
-   default and can be raised there; a higher reward makes the rate people see
-   worse.
-3. Put it in `.env` as `SIMPLESWAP_API_KEY` and restart the API
-   (`docker compose up -d api`).
+2. Open **API** in the web tools and create a key. Keys have a type there:
+   **Crypto**, **Fiat** or **All types**. The reward is 0.4% by default and
+   can be raised there; a higher reward makes the rate people see worse. The
+   explorer sends no fee of its own, so what is set there is what applies.
+3. Put a Crypto or All types key in the server's `.env` as
+   `SIMPLESWAP_API_KEY` and restart the API (`docker compose up -d api`).
+
+SimpleSwap asks that a key be treated like a password. It belongs in the
+server's `.env` and nowhere else: not in the repository, not in a chat, not in
+a screenshot. If one gets out, delete it on that page and make a new one.
 
 Without a key, this part of the page says that it is not set up and links to
 simpleswap.io. Everything else on the page works.
 
-**Card and bank payments.** SimpleSwap gives fiat exchanges a key of their
-own. Set it as `SIMPLESWAP_FIAT_API_KEY` and fiat currencies appear in the
-list. Creating such an exchange answers with a link to a payment provider's
+**Card and bank payments.** Set a Fiat or All types key as
+`SIMPLESWAP_FIAT_API_KEY` and fiat currencies appear in the list (one All
+types key may be used for both settings). Creating such an exchange answers with a link to a payment provider's
 page, where the person pays and is asked who they are. The explorer only shows
 that link. From fiat the path continues like any other: to LTC and the board,
 or to USDT and the exchange.
@@ -262,8 +267,8 @@ In `.env` (see `.env.example`):
 | --- | --- | --- |
 | `SWAP_BOARD_ENABLED` | `true` | The atomic swap notice board. |
 | `SWAP_BOARD_MAX_OPEN` | `500` | Most offers open at one time. |
-| `SIMPLESWAP_API_KEY` | | Affiliate key from partners.simpleswap.io. Empty: that part of the page is off. |
-| `SIMPLESWAP_FIAT_API_KEY` | | SimpleSwap's separate key for card and bank exchanges. Optional. |
+| `SIMPLESWAP_API_KEY` | | Affiliate key from partners.simpleswap.io (type Crypto or All types). Empty: that part of the page is off. |
+| `SIMPLESWAP_FIAT_API_KEY` | | Key for card and bank exchanges (type Fiat or All types). Optional. |
 | `SIMPLESWAP_FORWARD_CLIENT_IP` | `false` | Send the visitor's internet address to SimpleSwap. |
 | `SIMPLESWAP_API_URL` | `https://api.simpleswap.io` | For the stand-in below. |
 | `BICONOMY_ENABLED` | `true` | The exchange card. No key is involved. |
@@ -312,14 +317,18 @@ Nothing in it is real: no coins, no prices.
   board, send a wrong answer and a right one, open the answer link, take the
   offer off; the finder.
 
-**Not tested: SimpleSwap's and Biconomy's live servers.** No API key was
-available, so every request to them was answered by a stand-in. SimpleSwap's
-public guide documents requests, not the fields of its answers; those were
-taken from a public client library for the v3 API and are read leniently
-(`normalizeExchange` and friends accept camelCase and snake_case). Before
-announcing: set a key, make one small real exchange from the page, and look at
-`GET /api/v1/swap/bsty-market` on the server. If a field is named differently,
-`backend/src/lib/simpleswap.ts` is the one place to change.
+**Not tested: SimpleSwap's and Biconomy's live servers.** The build machine
+could not reach them, so every request was answered by a stand-in. For
+SimpleSwap, every request this explorer makes and every field it reads was then
+checked against the official API reference (https://api.simpleswap.io/docs):
+paths, query and body fields, the `{result, traceId}` envelope, the exchange
+object (`addressFrom` is the deposit address, `expectedAmount` the amount to
+send, `amountFrom` what has arrived), ranges, pairs and statuses. Answers are
+still read leniently (`normalizeExchange` and friends accept camelCase and
+snake_case). That is a check against documentation, not against the running
+service. Before announcing: set the keys, make one small real exchange from the
+page, and look at `GET /api/v1/swap/bsty-market` on the server. If a field is
+named differently, `backend/src/lib/simpleswap.ts` is the one place to change.
 
 **Not tested: a swap on live chains.** See "The burner's own warning applies"
 above.

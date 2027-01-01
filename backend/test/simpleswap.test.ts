@@ -31,9 +31,12 @@ const CURRENCIES = [
   { name: 'XRP', ticker: 'xrp', network: 'xrp', hasExtraId: true, extraId: 'Destination tag', isFiat: false, validationExtra: '^\\d{1,10}$', warningsTo: ['Use a tag if your exchange needs one.'] },
   { name: 'broken' },
 ];
+// Field for field what SimpleSwap's API reference shows for an exchange (api.simpleswap.io/docs):
+// expectedAmount is what was asked for, amountFrom what has arrived (nothing yet, while waiting).
 const EXCHANGE = {
-  id: 'abc123def', type: 'floating', status: 'waiting', tickerFrom: 'btc', networkFrom: 'btc', tickerTo: 'usdt', networkTo: 'eth',
-  amountFrom: '0.01', amountTo: '612.5', addressFrom: 'bc1qdepositaddressxxxxxxxxxxxxxxxxxxxxxxxxxx', addressTo: '0x52908400098527886E0F7030069857D2E4169EE7',
+  id: 'abc123def', type: 'floating', status: 'waiting', createdAt: '2027-01-01T10:00:00.000Z', validUntil: null,
+  tickerFrom: 'btc', networkFrom: 'btc', tickerTo: 'usdt', networkTo: 'eth',
+  expectedAmount: '0.01', amountFrom: '0', amountTo: '612.5', addressFrom: 'bc1qdepositaddressxxxxxxxxxxxxxxxxxxxxxxxxxx', addressTo: '0x52908400098527886E0F7030069857D2E4169EE7',
   extraIdFrom: '', extraIdTo: '', userRefundAddress: 'bc1qrefundxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', txFrom: null, txTo: null, updatedAt: '2027-01-01T10:00:00.000Z', redirectUrl: null,
 };
 
@@ -71,6 +74,12 @@ describe('SimpleSwap: reading its answers', () => {
     expect(normalizeCurrency(CURRENCIES[2])).toMatchObject({ hasExtraId: true, extraIdName: 'Destination tag', extraIdRegex: '^\\d{1,10}$', warningsTo: ['Use a tag if your exchange needs one.'] });
     expect(normalizeCurrency(CURRENCIES[3])).toBeNull();
     expect(normalizeCurrency({ ticker: 'BTC', network: '../etc' })).toBeNull();
+    // hasExtraId decides, even when a label comes along; a label alone counts when the flag is missing.
+    expect(normalizeCurrency({ ticker: 'eth', network: 'eth', hasExtraId: false, extraId: 'Memo' })).toMatchObject({ hasExtraId: false, extraIdName: null });
+    expect(normalizeCurrency({ ticker: 'xlm', network: 'xlm', extraId: 'Memo' })).toMatchObject({ hasExtraId: true, extraIdName: 'Memo' });
+    // A currency SimpleSwap has switched off is not offered.
+    expect(normalizeCurrency({ ...CURRENCIES[0], enabled: false })).toBeNull();
+    expect(normalizeCurrency({ ...CURRENCIES[0], enabled: true })).not.toBeNull();
   });
 
   it('reads pairs as a map or as a list', () => {
@@ -86,6 +95,10 @@ describe('SimpleSwap: reading its answers', () => {
     const snake = normalizeExchange({ public_id: 'zz99', status: 'Finished', ticker_from: 'usd', ticker_to: 'btc', address_from: null, amount_to: 0.001, redirect_url: 'https://pay.example.com/o/1', tx_to: 'ab'.repeat(32) });
     expect(snake).toMatchObject({ id: 'zz99', status: 'finished', to: { amount: '0.001', tx: 'ab'.repeat(32) }, redirectUrl: 'https://pay.example.com/o/1' });
     expect(FINAL_STATUSES).toContain(snake.status);
+    // The amount to send is the one asked for, not the (still empty) amount that has arrived.
+    expect(normalizeExchange({ ...EXCHANGE, amountFrom: '', amountTo: '' })).toMatchObject({ from: { amount: '0.01' }, to: { amount: null } });
+    expect(normalizeExchange({ id: 'x1y2', amountFrom: '0.02' }).from.amount).toBe('0.02');
+    expect(normalizeExchange({ id: 'x1y2', amountFrom: '0', amountTo: null }).from.amount).toBeNull();
     // Only https links reach a page.
     expect(normalizeExchange({ id: 'x1y2', redirectUrl: 'javascript:alert(1)' }).redirectUrl).toBeNull();
     expect(normalizeExchange({ id: 'x1y2', redirectUrl: 'http://pay.example.com' }).redirectUrl).toBeNull();
@@ -139,11 +152,17 @@ describe('SimpleSwap: the client', () => {
     expect(e.from.depositAddress).toBe(EXCHANGE.addressFrom);
     const post = seen.find((r) => r.method === 'POST')!;
     expect(post.url.pathname).toBe('/v3/exchanges');
-    expect(post.body).toEqual({ fixed: false, tickerFrom: 'btc', tickerTo: 'usdt', amount: '0.01', networkFrom: 'btc', networkTo: 'eth', reverse: false, addressTo: EXCHANGE.addressTo, extraIdTo: '', userRefundAddress: EXCHANGE.userRefundAddress, userRefundExtraId: null, rateId: null, customFee: null });
+    // Only what there is to say: no empty extra id, no rate id, and no fee of our own (the partner dashboard sets it).
+    expect(post.body).toEqual({ fixed: false, tickerFrom: 'btc', tickerTo: 'usdt', amount: '0.01', networkFrom: 'btc', networkTo: 'eth', reverse: false, addressTo: EXCHANGE.addressTo, userRefundAddress: EXCHANGE.userRefundAddress });
+    expect(Object.keys(post.body as object)).not.toEqual(expect.arrayContaining(['extraIdTo', 'rateId', 'customFee', 'userRefundExtraId']));
+    expect(e.from.amount).toBe('0.01');
     expect(post.headers).toMatchObject({ 'x-api-key': KEY, 'content-type': 'application/json', 'x-client-ip': '203.0.113.9' });
     // Without an address to pass on, none is sent.
     await client.create({ from: { ticker: 'btc', network: 'btc' }, to: { ticker: 'usdt', network: 'eth' }, amount: '0.01', fixed: false, addressTo: EXCHANGE.addressTo });
     expect(seen.at(-1)!.headers).not.toHaveProperty('x-client-ip');
+    // An answer with no amounts at all still tells the person how much to send: what they asked for.
+    const bare = simpleswap((r) => (r.method === 'POST' ? { json: { result: { id: 'bare1', status: 'waiting', addressFrom: EXCHANGE.addressFrom } } } : { json: { result: CURRENCIES } }));
+    expect((await bare.client.create({ from: { ticker: 'btc', network: 'btc' }, to: { ticker: 'usdt', network: 'eth' }, amount: '0.03', fixed: false, addressTo: EXCHANGE.addressTo })).from.amount).toBe('0.03');
   });
 
   it('uses the fiat key for card and bank currencies, and the other one for everything else', async () => {
