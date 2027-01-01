@@ -18,7 +18,7 @@ import {
 
 type ContentMode = 'text' | 'html' | 'json' | 'file' | 'delegate';
 type MetaMode = 'none' | 'quick' | 'events' | 'fields' | 'collection' | 'json';
-/** Quick: a photo or a few words, made small and inscribed. Full: every field an inscription can have. */
+/** Simple ('quick'): a photo or a few words, made small and inscribed with one button. Advanced ('full'): every field an inscription can have. */
 type Mode = 'quick' | 'full';
 type Picked = { name: string; type: string; bytes: Uint8Array; url: string };
 
@@ -90,7 +90,7 @@ export function InscribePage() {
   const net = chain ? NETWORKS[chain] ?? null : null;
 
   // A link with a template or an inscription to copy opens every field. Otherwise the short form comes first.
-  const [mode, setMode] = useState<Mode>(params.get('template') || params.get('from') || params.get('mode') === 'full' ? 'full' : 'quick');
+  const [mode, setMode] = useState<Mode>(params.get('template') || params.get('from') || ['full', 'advanced'].includes(params.get('mode') ?? '') ? 'full' : 'quick');
   const [qTitle, setQTitle] = useState('');
   const [qDesc, setQDesc] = useState('');
 
@@ -357,7 +357,7 @@ export function InscribePage() {
           <span className="eyebrow">Create</span>
           <h1>Inscribe</h1>
           <p className="muted small" style={{ margin: 0, maxWidth: 820 }}>
-            Quick puts a photo or a few words on the chain in a minute. All fields has what inscription pages show: content of any kind, title, date, events with categories and places, notes, traits, metaprotocol, delegate and parent.
+            Simple puts a photo or a few words on the chain in a minute: choose it, give it a title if you like, press one button. Advanced has every field an inscription can carry: content of any kind, title, date, events with categories and places, tags, notes, traits, raw metadata, metaprotocol, delegate and parent.
             Inscribe directly from this page with a one-time key that never leaves your browser, in the burner wallet, or with the GlobalBoost Wallet. Fees are in boosts.
           </p>
         </div>
@@ -368,8 +368,8 @@ export function InscribePage() {
       </div>
 
       <div className="row">
-        <Seg label="How much to fill in" value={mode} onChange={switchMode} options={[['quick', 'Quick: a photo or a few words'], ['full', 'All fields']]} />
-        <span className="small muted">{mode === 'quick' ? 'Pictures are made small on your device, and what the camera wrote into them is left out.' : 'Content of any kind, news-style or collection metadata, metaprotocol, delegate and parent.'}</span>
+        <Seg label="How much to fill in" value={mode} onChange={switchMode} options={[['quick', 'Simple'], ['full', 'Advanced']]} />
+        <span className="small muted">{mode === 'quick' ? 'A photo or a few words, an optional title, one button. Pictures are made small on your device, and what the camera wrote into them is left out.' : 'Every field: content of any kind, news-style or collection metadata, tags, categories and places, metaprotocol, delegate and parent.'}</span>
       </div>
 
       {prefillNote && <div className="notice">{prefillNote}</div>}
@@ -612,7 +612,7 @@ type SizeId = keyof typeof SIZES | 'original';
  * The short form: a photo or a few words, a title if you like, and where it
  * goes. A photo is made small in the browser (which also leaves out what the
  * camera wrote into it), the fee is the one the explorer recommends, and
- * everything else has a default. Every field is still there under "All fields".
+ * everything else has a default. Every field is still there under "Advanced".
  */
 function QuickInscribe(p: {
   file: Picked | null; text: string; net: { bech32: string } | null; fees: RecommendedFees | null;
@@ -648,7 +648,7 @@ function QuickInscribe(p: {
           const s = SIZES[size];
           const r = await resizeImage(original, original.name, { ...DEFAULT_OPTIONS, maxEdge: s.maxEdge, quality: s.quality, maxBytes: s.maxBytes, format: formats.includes('image/webp') ? 'image/webp' : 'image/jpeg' });
           if (!live) return;
-          if (!r.fits) throw new Error(`This picture cannot be made smaller than ${bytes(r.bytes)} here. Try "All fields", where the resizer has more settings.`);
+          if (!r.fits) throw new Error(`This picture cannot be made smaller than ${bytes(r.bytes)} here. Try "Advanced", where the resizer has more settings.`);
           const buf = new Uint8Array(await r.blob.arrayBuffer());
           onFile.current({ name: r.name, type: r.type, bytes: buf, url: URL.createObjectURL(r.blob) });
           setNote(`Made small on your device: ${bytes(r.originalBytes)} became ${bytes(r.bytes)} (${r.width} × ${r.height}). What the camera wrote into the file, such as place, time and device, is left out.`);
@@ -681,7 +681,7 @@ function QuickInscribe(p: {
   const still = !!original && isImageType(guessType(original.name, original.type)) && !/svg|gif/.test(original.type);
 
   return (
-    <Card title="Quick inscribe">
+    <Card title="A photo or a few words">
       <div className="quick-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); take(e.dataTransfer.files?.[0]); }} onPaste={(e) => { const f = [...e.clipboardData.files][0]; if (f) { e.preventDefault(); take(f); } }}>
         <div className="row">
           <button type="button" className="btn primary" onClick={() => camera.current?.click()}>Take a photo</button>
@@ -730,7 +730,7 @@ function QuickInscribe(p: {
             {fee('Normal', p.fees?.halfHourFee)}
             {fee('Fast', p.fees?.fastestFee)}
           </div>
-          <span className="field-hint">10,000 boosts travel with the inscription and stay yours. Anything else, from a parent to your own content type, is under <button type="button" className="link-btn" onClick={p.onAllFields}>All fields</button>.</span>
+          <span className="field-hint">10,000 boosts travel with the inscription and stay yours. Anything else, from a parent to your own content type, is under <button type="button" className="link-btn" onClick={p.onAllFields}>Advanced</button>.</span>
         </div>
       </div>
     </Card>

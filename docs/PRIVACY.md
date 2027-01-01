@@ -39,6 +39,13 @@ records. The privacy page says that it cannot speak for those.
   through the explorer, and the server's internet address. It sees the
   visitor's only with `SIMPLESWAP_FORWARD_CLIENT_IP=true`, and the privacy page
   then says so.
+- **The treasury desk**, if you run one, keeps each order: the BSTY address
+  the buyer gave, what they paid with and how much, the id of the SimpleSwap
+  exchange that carried the payment, and the transaction that paid them. No
+  name, no email, no internet address. An order is visible to whoever has its
+  id. Unpaid orders are deleted after sixty days; paid ones stay as your books,
+  and what you have to keep about sales is a question for your accountant.
+  The privacy page says all this when the desk is on.
 - **Biconomy** is only asked for public prices, by the server.
 - **The board** stores offers, which are public, and answers, which only the
   maker can read. Both contain public keys and nothing else about anybody.

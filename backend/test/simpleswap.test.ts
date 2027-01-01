@@ -185,6 +185,68 @@ describe('SimpleSwap: the client', () => {
     expect(seen.slice(-2).map((r) => r.headers['x-api-key'])).toEqual([KEY, FIAT_KEY]);
   });
 
+  it('reads an exchange with the key that made it, and asks each kind of pair with its own key', async () => {
+    const usd = { name: 'US Dollar', ticker: 'usd', network: 'usd', isFiat: true };
+    const made = new Map<string, string>();
+    const { client, seen } = simpleswap((r) => {
+      const key = r.headers['x-api-key'];
+      if (r.url.pathname === '/v3/currencies') return { json: { result: key === FIAT_KEY ? [usd, ...CURRENCIES] : CURRENCIES } };
+      if (r.url.pathname === '/v3/ranges') return { json: { result: { min: '1', max: null } } };
+      if (r.url.pathname === '/v3/estimates') return { json: { result: { estimatedAmount: '2' } } };
+      if (r.url.pathname.startsWith('/v3/pairs/')) return { json: { result: { [`${r.url.pathname.split('/')[3]}:${r.url.pathname.split('/')[4]}`]: ['btc:btc'] } } };
+      if (r.method === 'POST') {
+        const id = `made${made.size + 1}`;
+        made.set(id, key);
+        return { json: { result: { ...EXCHANGE, id } } };
+      }
+      const id = r.url.pathname.split('/').pop()!;
+      // SimpleSwap does not say "wrong key" the same way everywhere: not found, forbidden or bad request.
+      if (made.get(id) !== key) return id === 'made1' ? { status: 403, json: { message: 'Forbidden' } } : { status: 404, json: { message: 'Exchange not found' } };
+      return { json: { result: { ...EXCHANGE, id } } };
+    }, { fiatApiKey: FIAT_KEY });
+    const card = { from: { ticker: 'usd', network: 'usd' }, to: { ticker: 'btc', network: 'btc' }, amount: '100', fixed: false };
+    const coin = { from: { ticker: 'btc', network: 'btc' }, to: { ticker: 'usdt', network: 'eth' }, amount: '0.01', fixed: false };
+    const keysFor = (path: string) => seen.filter((r) => r.url.pathname.startsWith(path)).map((r) => r.headers['x-api-key']);
+
+    // Everything about a pair with a card or bank currency in it goes out with the fiat (or all types) key.
+    await client.estimate(card);
+    await client.pairs(card.from, false);
+    expect([...new Set([...keysFor('/v3/ranges'), ...keysFor('/v3/estimates'), ...keysFor('/v3/pairs/')])]).toEqual([FIAT_KEY]);
+    // And coin to coin never touches it.
+    seen.length = 0;
+    await client.estimate(coin);
+    await client.pairs(coin.from, false);
+    expect([...new Set(seen.map((r) => r.headers['x-api-key']))]).toEqual([KEY]);
+
+    const a = await client.create({ ...card, addressTo: 'bc1qxyz' });
+    const b = await client.create({ ...coin, addressTo: EXCHANGE.addressTo });
+    expect([made.get(a.id), made.get(b.id)]).toEqual([FIAT_KEY, KEY]);
+    // Each is read with the key that made it, first time, with no wrong try before it.
+    seen.length = 0;
+    expect((await client.exchange(a.id)).id).toBe(a.id);
+    expect((await client.exchange(b.id)).id).toBe(b.id);
+    expect(seen.map((r) => r.headers['x-api-key'])).toEqual([FIAT_KEY, KEY]);
+
+    // After a restart nothing is remembered: the plain key is tried, then the other, whatever the refusal looks like.
+    const again = simpleswap((r) => {
+      const key = r.headers['x-api-key'];
+      if (r.url.pathname === '/v3/currencies') return { json: { result: CURRENCIES } };
+      const id = r.url.pathname.split('/').pop()!;
+      if (made.get(id) !== key) return { status: id === 'made1' ? 403 : 404, json: { message: 'no' } };
+      return { json: { result: { ...EXCHANGE, id } } };
+    }, { fiatApiKey: FIAT_KEY });
+    expect((await again.client.exchange(a.id)).id).toBe(a.id);
+    expect(again.seen.map((r) => r.headers['x-api-key'])).toEqual([KEY, FIAT_KEY]);
+    // Once found, it is remembered.
+    again.tick(6_000);
+    again.seen.length = 0;
+    await again.client.exchange(a.id);
+    expect(again.seen.map((r) => r.headers['x-api-key'])).toEqual([FIAT_KEY]);
+    // An id nobody made fails once per key and then says so.
+    const err = await fails(again.client.exchange('nobody9'));
+    expect(err.status).toBe(404);
+  });
+
   it('says plainly when it is not set up', async () => {
     const off = new SimpleSwap({ apiUrl: 'https://api.simpleswap.io', apiKey: '', fetch: (() => { throw new Error('no request expected'); }) as never });
     expect(off.enabled).toBe(false);

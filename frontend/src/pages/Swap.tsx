@@ -1,7 +1,10 @@
 /**
- * Get BSTY. Three ways, each labelled with whom it asks you to trust, and a
- * short finder that puts them in order for what you have. The explorer holds
- * a key or a coin in none of them. See docs/SWAP.md.
+ * Get BSTY. The ways, each labelled with whom it asks you to trust, and a
+ * short finder that puts them in order for what you have: the treasury desk
+ * (when the operator runs one) for a card and for the fewest steps, the swap
+ * board for nobody in between, SimpleSwap for any other coin. An exchange is
+ * there too, folded away at the end as an optional way. The explorer holds a
+ * key or a coin in none of them. See docs/SWAP.md.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -10,13 +13,15 @@ import { BurnerLink, BurnerStrip, TrustBadge } from '../components/Burner';
 import { MakeOffer, SwapBoard, SwapFairness } from '../components/SwapBoard';
 import { SimpleSwapWidget, type SwapPreset } from '../components/SimpleSwapWidget';
 import { BstyMarketCard } from '../components/BstyMarket';
+import { TreasuryDesk } from '../components/TreasuryDesk';
 import { useTitle } from '../lib/hooks';
 import { useBurner, useSite, type Trust } from '../lib/site';
 import { isBoardNet, plansFor, type Have, type Via } from '../lib/swap';
 import { ECO } from '../lib/links';
 
 const HAVES: [Have, string][] = [['btc', 'Bitcoin'], ['ltc', 'Litecoin'], ['doge', 'Dogecoin'], ['usdt', 'USDT'], ['other', 'Another coin'], ['card', 'A card or bank account']];
-const VIAS: Via[] = ['atomic', 'simpleswap', 'biconomy'];
+const VIAS: Via[] = ['desk', 'atomic', 'simpleswap', 'biconomy'];
+const ORDER_ID = /^[A-Za-z0-9_-]{16,32}$/;
 const STEPS_KEY = 'ordpool.swap.exchange-steps';
 
 function readSteps(): boolean[] {
@@ -80,9 +85,19 @@ export function SwapPage() {
   const { site } = useSite();
   const burner = useBurner();
   const [params, setParams] = useSearchParams();
-  const on = { board: site.swap.board.enabled, simpleswap: site.swap.simpleswap.enabled, fiat: site.swap.simpleswap.fiat, biconomy: site.swap.biconomy.enabled };
-  const asked = params.get('via');
-  const via: Via = VIAS.includes(asked as Via) ? (asked as Via) : on.board ? 'atomic' : 'simpleswap';
+  const treasury = site.swap.treasury;
+  // A desk that is closed for now keeps its place on the page, for the orders already made, but is not suggested.
+  const deskName = treasury.enabled ? treasury.name : null;
+  const desk = treasury.enabled && treasury.open ? { name: treasury.name, intake: treasury.intake, card: treasury.card } : null;
+  const on = { board: site.swap.board.enabled, simpleswap: site.swap.simpleswap.enabled, fiat: site.swap.simpleswap.fiat, biconomy: site.swap.biconomy.enabled, desk };
+  // A link to one order (/swap?order=…) opens the desk on it.
+  const order = ORDER_ID.test(params.get('order') ?? '') ? params.get('order') : null;
+  const asked = params.get('via') ?? (order ? 'desk' : null);
+  // The desk first when there is one, then the board. The exchange is never where the page starts.
+  const first: Via = desk ? 'desk' : on.board ? 'atomic' : 'simpleswap';
+  const via: Via = VIAS.includes(asked as Via) && (asked !== 'desk' || !!deskName) ? (asked as Via) : first;
+  const main: Via = via === 'biconomy' ? first : via;
+  const [deskStart, setDeskStart] = useState<'card' | 'coin'>('card');
   const have = HAVES.find(([h]) => h === params.get('have'))?.[0] ?? null;
   const [preset, setPreset] = useState<SwapPreset | undefined>(params.get('to') ? { to: params.get('to')!, key: 'link' } : undefined);
 
@@ -99,15 +114,19 @@ export function SwapPage() {
     setPreset({ to, key: `${to}:${Date.now()}` });
     go('simpleswap', {}, true);
   };
+  const toDesk = (pay: 'card' | 'coin') => {
+    setDeskStart(pay);
+    go('desk', {}, true);
+  };
   useEffect(() => {
-    if (bring) document.getElementById('swap-way')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (bring) document.getElementById(via === 'biconomy' ? 'swap-exchange' : 'swap-way')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }, [bring]);
 
   const plans = have ? plansFor(have, on) : [];
   const ways: { via: Via; trust: Trust; title: string; text: string; show: boolean }[] = [
+    { via: 'desk', trust: 'desk', title: `${desk?.card ? 'A card or any coin' : 'Any coin'}: buy from the ${deskName ?? ''} treasury`, text: desk ? `The fewest steps. You pay, and ${desk.name} sends BSTY from its own stock to your burner wallet.` : 'Closed for new orders right now. Orders already made are here.', show: !!deskName },
     { via: 'atomic', trust: 'trustless', title: 'Swap BTC, LTC or DOGE for BSTY', text: 'Person to person, with hash-timelocks, in the GlobalBoost Burner wallet. Nobody holds anything in between.', show: on.board },
     { via: 'simpleswap', trust: 'third-party', title: `Any coin${on.fiat ? ' or a card' : ''}, through SimpleSwap`, text: 'A swap service turns what you have into LTC, BTC, DOGE or USDT. You trust it with the coins you send it.', show: true },
-    { via: 'biconomy', trust: 'exchange', title: 'USDT for BSTY on Biconomy', text: 'An exchange with an order book for BSTY/USDT. You need an account there and trust it with your deposit.', show: on.biconomy },
   ];
 
   return (
@@ -115,9 +134,9 @@ export function SwapPage() {
       <div className="page-head">
         <div className="title">
           <span className="eyebrow">Get BSTY</span>
-          <h1>From any coin to BSTY</h1>
+          <h1>{desk?.card ? 'From a card or any coin to BSTY' : 'From any coin to BSTY'}</h1>
           <p className="muted small" style={{ margin: 0, maxWidth: 820 }}>
-            BSTY pays for inscriptions and for what is on the <Link to="/market">market</Link>. There are three ways to get some. Each one says whom it asks you to trust, and the explorer holds a key or a coin in none of them.
+            BSTY pays for inscriptions and for what is on the <Link to="/market">market</Link>. {desk ? `The shortest way is to buy it from the ${desk.name} treasury${desk.card ? ', with a card if you like' : ''}. ` : ''}Each way here says whom it asks you to trust, and the explorer holds a key or a coin in none of them.
           </p>
         </div>
         <div className="nav-arrows"><BurnerLink to={burner.home} className="btn primary">Create a burner wallet</BurnerLink></div>
@@ -136,10 +155,11 @@ export function SwapPage() {
                 <li key={i}>
                   <div className="row" style={{ gap: 8 }}>
                     <strong>{p.title}</strong>
-                    {i === 0 && plans.length > 1 && <span className="badge red">suggested</span>}
+                    {i === 0 && plans.length > 1 && !p.optional && <span className="badge red">suggested</span>}
+                    {p.via === 'desk' && <TrustBadge kind="desk" />}
                   </div>
                   <ol className="small muted">{p.steps.map((s, k) => <li key={k}>{s}</li>)}</ol>
-                  <button className="btn sm" onClick={() => (p.swapTo ? toSimpleSwap(p.swapTo) : go(p.via, isBoardNet(have) ? { coin: have } : {}, true))}>Start here</button>
+                  <button className="btn sm" onClick={() => (p.via === 'desk' ? toDesk(p.pay ?? 'card') : p.swapTo ? toSimpleSwap(p.swapTo) : go(p.via, isBoardNet(have) ? { coin: have } : {}, true))}>Start here</button>
                 </li>
               ))}
             </ol>
@@ -149,7 +169,7 @@ export function SwapPage() {
 
       <div className="route-grid" role="tablist" aria-label="Ways to get BSTY">
         {ways.filter((w) => w.show).map((w) => (
-          <button key={w.via} role="tab" aria-selected={via === w.via} className={`route ${via === w.via ? 'active' : ''}`} onClick={() => go(w.via)}>
+          <button key={w.via} role="tab" aria-selected={main === w.via} className={`route ${main === w.via ? 'active' : ''}`} onClick={() => go(w.via)}>
             <span className="row" style={{ gap: 8, justifyContent: 'space-between' }}><strong>{w.title}</strong><TrustBadge kind={w.trust} /></span>
             <span className="small muted">{w.text}</span>
           </button>
@@ -157,7 +177,9 @@ export function SwapPage() {
       </div>
 
       <div id="swap-way" className="swap-way">
-        {via === 'atomic' && (
+        {main === 'desk' && <TreasuryDesk start={deskStart} order={order} />}
+
+        {main === 'atomic' && (
           on.board ? (
             <>
               <BurnerStrip title="Atomic swaps happen in the burner wallet" actions={<><BurnerLink to={burner.home} className="btn primary">Open the burner</BurnerLink><BurnerLink to={burner.swaps} className="btn">Its swaps</BurnerLink></>}>
@@ -170,27 +192,32 @@ export function SwapPage() {
           ) : <Card><p className="muted" style={{ margin: 0 }}>The swap board is turned off on this explorer. Two people can still swap in the burner by sending each other the offer link.</p></Card>
         )}
 
-        {via === 'simpleswap' && (
+        {main === 'simpleswap' && (
           <>
             <SimpleSwapWidget preset={preset} />
             <Card title="Then go on to BSTY">
               <div className="get-bsty">
                 {on.board && <button type="button" className="get-way" onClick={() => go('atomic', {}, true)}><span className="row" style={{ gap: 8 }}><b>With LTC, BTC or DOGE</b> <TrustBadge kind="trustless" /></span><span className="small dim">Take an offer from the board, or make your own, in the burner wallet.</span></button>}
-                {on.biconomy && <button type="button" className="get-way" onClick={() => go('biconomy', {}, true)}><span className="row" style={{ gap: 8 }}><b>With USDT</b> <TrustBadge kind="exchange" /></span><span className="small dim">Buy BSTY on Biconomy and withdraw it to your own address.</span></button>}
+                {desk && <button type="button" className="get-way" onClick={() => toDesk('coin')}><span className="row" style={{ gap: 8 }}><b>Or skip this step</b> <TrustBadge kind="desk" /></span><span className="small dim">The {desk.name} treasury takes your coin as it is and sends BSTY.</span></button>}
               </div>
+              {on.biconomy && <p className="small dim" style={{ marginBottom: 0 }}>With USDT there is also an exchange: <button type="button" className="link-btn" onClick={() => go('biconomy', {}, true)}>the optional way at the end of this page</button>.</p>}
             </Card>
           </>
         )}
-
-        {via === 'biconomy' && (
-          on.biconomy ? (
-            <>
-              <BstyMarketCard />
-              <ExchangeSteps onGetUsdt={() => toSimpleSwap('usdt:eth')} />
-            </>
-          ) : <Card><p className="muted" style={{ margin: 0 }}>Exchange prices are turned off on this explorer.</p></Card>
-        )}
       </div>
+
+      {on.biconomy && (
+        <details id="swap-exchange" className="optional-way" open={via === 'biconomy'} onToggle={(e) => { const open = (e.target as HTMLDetailsElement).open; if (open !== (via === 'biconomy')) go(open ? 'biconomy' : first); }}>
+          <summary>
+            <span className="row" style={{ gap: 8 }}><strong>Optional: buy on an exchange</strong> <TrustBadge kind="exchange" /> <span className="badge">the longest way</span></span>
+            <span className="small muted">Biconomy lists BSTY against USDT. It needs an account there, a deposit, an order and a withdrawal. Shown for those who trade on exchanges anyway, and as a price to compare with.</span>
+          </summary>
+          <div className="swap-way">
+            <BstyMarketCard />
+            <ExchangeSteps onGetUsdt={() => toSimpleSwap('usdt:eth')} />
+          </div>
+        </details>
+      )}
 
       <div className="grid grid-2">
         <Card title="You have BSTY. Now what?">

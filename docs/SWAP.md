@@ -1,29 +1,167 @@
 # Getting BSTY
 
-`/swap` takes somebody from whatever coin they have to BSTY. There are three
-ways, each labelled on the page with whom it asks you to trust. The explorer
+`/swap` takes somebody from a card, or from whatever coin they have, to BSTY.
+Each way is labelled on the page with whom it asks you to trust. The explorer
 holds a key or a coin in none of them.
 
 | Way | Label on the page | Who holds your coins in between | What the explorer does |
 | --- | --- | --- | --- |
+| The treasury desk: a card or any coin for BSTY from the operator's own stock. Off until the operator sets it up | **You pay first** | SimpleSwap during the payment, then the operator until it sends the BSTY. | Keeps the order, follows the payment, finds the payout on the chain. Sends nothing. |
 | Atomic swap in GlobalBoost Burner: BTC, LTC or DOGE for BSTY, person to person | **Trustless** | Nobody. Each side locks on its own chain and one secret opens both locks. | A notice board for offers and the answers to them. |
 | SimpleSwap: any coin (and card or bank, if set up) to LTC, BTC, DOGE or USDT | **Third party** | SimpleSwap, from your deposit until its payout. | Passes requests on with the operator's affiliate key, shows the status. |
-| Biconomy: USDT for BSTY on an order book | **Exchange** | Biconomy, for as long as coins sit in your account there. | Shows public prices and the steps. Places no orders. |
+| Biconomy: USDT for BSTY on an order book. Optional, folded away at the end of the page | **Exchange** | Biconomy, for as long as coins sit in your account there. | Shows public prices and the steps. Places no orders. |
 
 SimpleSwap does not list BSTY, so on its own it is only a first leg. The page
-joins the legs: any coin to LTC at SimpleSwap, then LTC to BSTY person to
-person; or any coin to USDT, then BSTY on the exchange. The finder at the top
-of the page ("What do you have?") puts the ways in order.
+joins the legs: a card or any coin to the treasury desk, which pays out BSTY;
+or any coin to LTC at SimpleSwap, then LTC to BSTY person to person. The finder
+at the top of the page ("What do you have?") puts the ways in order: for BTC,
+LTC and DOGE the person to person swap first, for a card and everything else
+the desk when there is one. The exchange is never the suggested way.
 
-1. [Atomic swaps and the board](#1-atomic-swaps-and-the-board)
-2. [SimpleSwap](#2-simpleswap)
-3. [Biconomy](#3-biconomy)
-4. [What was considered and not built](#4-what-was-considered-and-not-built)
-5. [Settings](#5-settings)
-6. [Working on it without keys](#6-working-on-it-without-keys)
-7. [What was tested, and what was not](#7-what-was-tested-and-what-was-not)
+1. [The treasury desk](#1-the-treasury-desk)
+2. [Atomic swaps and the board](#2-atomic-swaps-and-the-board)
+3. [SimpleSwap](#3-simpleswap)
+4. [Biconomy, the optional way](#4-biconomy-the-optional-way)
+5. [What else was considered and not built](#5-what-else-was-considered-and-not-built)
+6. [Settings](#6-settings)
+7. [Working on it without keys](#7-working-on-it-without-keys)
+8. [What was tested, and what was not](#8-what-was-tested-and-what-was-not)
 
-## 1. Atomic swaps and the board
+## 1. The treasury desk
+
+The shortest way from a credit card to BSTY. The operator of the explorer
+(GlobalBoost, on ordpool.globalboost.ai) keeps a stock of BSTY in a wallet of
+its own and sells from it. It is off until the operator sets it up.
+
+It is the one way on the page where somebody is trusted to deliver after being
+paid. The label says so ("You pay first"), and so does the text above the
+form, before anything is paid.
+
+### How it goes, for a buyer
+
+| Step | Where | What happens |
+| --- | --- | --- |
+| 1 | Burner wallet | The buyer makes a burner wallet (one tap, no account), opens Receive and copies the BSTY address. Any other GlobalBoost address works too: it is typed or pasted into the form. |
+| 2 | `/swap` | The buyer pastes the address, chooses "card or bank account" or "a coin", and types an amount. The page says about how much BSTY that buys. |
+| 3 | `/swap` | "Start the order" opens an order. The explorer starts an exchange at SimpleSwap whose destination is **the operator's own address**, and writes down which BSTY address the order is for. |
+| 4 | Payment provider, or the buyer's wallet | Card: the buyer pays on the payment provider's page, which asks who they are. Coin: the buyer sends the coin to the address SimpleSwap gave. |
+| 5 | SimpleSwap | SimpleSwap turns the payment into the desk's intake coin (LTC unless set otherwise) and delivers it to the operator. |
+| 6 | `/swap`, `/desk` | The order says "payment arrived" and how much BSTY the desk owes: what arrived, times the desk's price, rounded down to the boost. |
+| 7 | The operator's wallet | The operator sends that BSTY to the buyer's address, by hand, from the treasury wallet. |
+| 8 | `/swap` | The explorer sees the payment on the chain and the order says "BSTY sent", with the transaction. The buyer's burner now holds BSTY and can inscribe or buy on the market. |
+
+The order page follows all of this by itself. Orders are remembered in the
+buyer's browser, and `/swap?order=<id>` opens one from anywhere.
+
+### Receiving: a burner that arrives funded, a typed address, or a prefunded burner
+
+- **The buyer's own burner wallet (the default).** The buyer makes it first and
+  the desk fills it. Its key was made in the buyer's browser and nobody else
+  has ever seen it. This is the route the page leads through.
+- **A typed address.** Any GlobalBoost address: the GlobalBoost Wallet, a paper
+  wallet, a friend's address.
+- **A prefunded burner, handed over.** For somebody with no wallet at all, at
+  an event or over a message: GlobalBoost Burner can make a fresh burner for
+  another person, put BSTY in it, and hand it over as a link or a QR code,
+  with a passphrase if wanted ("Share a burner" in its README). The operator
+  makes these in the treasury burner by hand. Whoever made such a burner knew
+  its key, so the receiver should move the coins on to a burner of their own
+  soon. The explorer never sees, stores or sends these links: a link like that
+  is a key, and a server that kept them would be holding other people's money.
+
+### Who holds what, and when
+
+| Moment | The value is with |
+| --- | --- |
+| Before paying | The buyer. |
+| During the payment | SimpleSwap, and for a card its payment provider. |
+| **From arrival at the desk until the BSTY goes out** | **The operator.** This is the trust the label names. |
+| After the payout | The buyer, at an address whose key only the buyer holds. |
+
+What the explorer holds throughout: an order (a BSTY address, what was paid
+with, the id of the SimpleSwap exchange, later the payout transaction). No key
+and no coin. The intake address is a receiving address and is not secret. The
+BSTY leaves from the operator's wallet by the operator's hand.
+
+### Running the desk
+
+1. **The treasury wallet.** A burner wallet (or a GlobalBoost Wallet) that holds
+   the float: as much BSTY as you are willing to keep in a wallet you use every
+   day. Keep the rest elsewhere and refill. Back it up.
+2. **The intake address.** Your own receiving address for the coin the desk is
+   paid in. With the default (`ltc:ltc`) that can be the treasury burner's
+   Litecoin address, so payments and payouts are in one wallet.
+3. **The price.** `TREASURY_RATE` is how many BSTY the desk gives for one
+   intake coin. It stays as it is until you change it, and an order keeps the
+   price it was made at. Set it from what BSTY and the intake coin trade for,
+   with whatever margin you need for the float you tie up.
+4. **Limits.** `TREASURY_MIN` and `TREASURY_MAX` are per order, in the intake
+   coin. A small maximum keeps any one mistake small.
+5. **The desk token.** `TREASURY_ADMIN_TOKEN` opens `/desk`. Make a long random
+   one (`openssl rand -base64 32`) and keep it like a password.
+6. **Day to day.** Open `/desk`. It lists what has been paid for, what each
+   order is owed, and the total to send. Look at the treasury's own wallet to
+   see that the payment is really there, then press "Pay from the treasury
+   burner": the burner opens on Send with the address, the exact amount and
+   the order id as the note. When a payment of exactly that amount confirms,
+   the explorer marks the order as sent, one block later. If you paid another
+   amount, or in parts, name the transaction on the order.
+7. **When you cannot deliver.** `TREASURY_OPEN=false` stops new orders and
+   leaves the ones already made where they are. An order you will not fill is
+   cancelled with a line the buyer sees. If its payment has already arrived,
+   you owe it back: the order shows your contact, and the refund is arranged
+   with the buyer from there.
+8. **Cards.** `TREASURY_CARD=false` leaves card and bank payments out and
+   takes coins only (see the risk about the receiving wallet below).
+
+Orders nobody paid for are deleted after sixty days. Paid ones stay: they are
+the desk's books.
+
+### What it puts at risk
+
+| | |
+| --- | --- |
+| **The buyer's payment** | Between arrival and payout the buyer has paid and holds nothing. Nothing in the software enforces delivery: the operator's word and name do. Keep the promise (`TREASURY_PAYOUT_HOURS`) honest. |
+| **The float** | The treasury wallet is used daily, on a device that is online. Whoever gets into that device takes what is in it. Keep it small. No key is on the explorer's server, so breaking into the server does not reach it. |
+| **The price** | The rate is fixed by hand against a thin market, and the intake coin moves too. Too generous and the float is bought out; too dear and nobody uses it. The swap in front of the desk floats, so what arrives can differ from the estimate: what is owed follows what arrived. |
+| **Paying before it is final** | SimpleSwap saying "finished" means it sent the coins. Look at the treasury's own wallet, and wait for confirmations, before paying a large order. |
+| **Mistakes by hand** | Paying twice, or the wrong amount. The pay link carries the exact amount and the order id, one payment settles one order, and an order that is marked sent says so on the desk page. |
+| **The receiving wallet of a card payment** | Payment providers often require that the wallet a card purchase goes to is the buyer's own. Here it is the operator's. Ask SimpleSwap whether their card partner allows this before taking cards at the desk; until then, `TREASURY_CARD=false`. A buyer with a card can always buy LTC into their own burner first and pay the desk with it, or swap it on the board. |
+| **The law** | Selling a coin for money, as a business, is regulated in many places: registration or a licence, identity checks, record keeping, taxes. That the payout is done by hand and the code is open does not change who the seller is. This is a question for a lawyer before the desk is switched on, and not one this document can answer. |
+| **The order id** | Whoever has an order's id sees that order: the address, the amounts, the status. It is long and random and is shown only to the buyer. |
+| **The desk token** | Whoever has it sees every order and can mark orders as sent or cancelled. It cannot move a coin. |
+
+### What is deliberately not built
+
+- **Automatic payouts.** A server that pays out by itself holds a key that
+  spends real coins, on a machine that faces the internet, and a bug in it (a
+  payment counted twice, a wrong price) pays out too. The desk keeps the key
+  with the operator and the payout a deliberate act.
+- **Prefunded burner links through the explorer.** See above: such a link is a
+  key.
+- **The desk as a maker on the board.** The way to make the treasury trustless
+  is to let it answer atomic swaps by itself: buyers would then deposit nothing
+  with the operator. That needs the burner's swap engine to run without a
+  browser, which it does not do today. Until then the operator can keep an
+  offer on the board by hand from the same treasury burner: the trustless lane
+  of the same stock, for those who bring BTC, LTC or DOGE.
+
+### API
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/v1/site` | `swap.treasury`: whether there is a desk, whether it is open, its price, limits, promise and contact. |
+| `GET /api/v1/treasury/quote?from=usd:usd&amount=100` | What that would buy. `problem` says in words why an amount would not work. |
+| `POST /api/v1/treasury/orders` `{from, amount, address, refundAddress}` | `201` with the order, including where to pay. The destination of the payment is set on the server. |
+| `GET /api/v1/treasury/orders/:id` | The order: `waiting`, `paying`, `due` (with `owed`, in boosts), `sent` (with the transaction), `failed`, `cancelled`. |
+| `GET /api/v1/treasury/desk/orders` with `Authorization: Bearer <token>` | Every order, what is due first, and the total to send. |
+| `POST /api/v1/treasury/desk/orders/:id/sent` `{txid}` | Names the payment of an order that did not match by itself. The transaction has to be in a block and pay the order's address. |
+| `POST /api/v1/treasury/desk/orders/:id/cancel` `{note}` | Cancels an order that was not sent. |
+
+Everything answers `501` while there is no desk, and new orders `503` while
+it is closed. Opening orders is limited to 6 a minute per internet address.
+
+## 2. Atomic swaps and the board
 
 The swap itself is GlobalBoost Burner's (`src/core/swap` in
 globalboost-burner-wallet, and its `docs/UNIVERSAL.md`). Two burners agree on
@@ -111,7 +249,7 @@ removed when a new offer comes in. `SWAP_BOARD_ENABLED=false` turns the board
 off (the endpoints answer 501); two people can still swap by sending each other
 the links.
 
-## 2. SimpleSwap
+## 3. SimpleSwap
 
 [SimpleSwap](https://simpleswap.io) is a swap service run by a separate
 company. Somebody names two currencies, an amount and the address that should
@@ -194,11 +332,14 @@ sees the server. If SimpleSwap asks for it, set
 **Limits.** Creating an exchange is limited to 10 a minute per internet
 address, estimates to 90, status checks to 120.
 
-## 3. Biconomy
+## 4. Biconomy, the optional way
 
 [Biconomy](https://www.biconomy.com) is an exchange that lists BSTY against
 USDT. Buying there takes an account, which is between the person and the
-exchange.
+exchange, then a deposit, an order and a withdrawal. It is the longest way, so
+the page keeps it folded away at the end, marked optional, and the finder never
+suggests it. It is there for people who trade on exchanges anyway, and because
+its order book is the one public price for BSTY.
 
 The explorer reads two public endpoints, without a key
 (`GET /api/v3/tickers` and `GET /api/v3/depth` at `https://api.biconomy.com`),
@@ -226,29 +367,13 @@ order book, and the way.
 `BICONOMY_ENABLED=false` removes it from the page. `BICONOMY_SYMBOL` and
 `BICONOMY_TRADE_URL` name the pair and the page the buttons open.
 
-## 4. What was considered and not built
+## 5. What else was considered and not built
 
-**A prefunded account that swaps small amounts automatically.** The idea: the
-operator keeps a float of BSTY in a hot wallet, a visitor sends BTC, LTC, DOGE
-or USDT to an address, and the server pays out BSTY at a quoted price.
-
-It would be the smoothest path. It is not built, because it changes what the
-project is:
-
-| | |
-| --- | --- |
-| **Custody** | The server would hold a key that spends real coins, and would hold each visitor's deposit between arrival and payout. Every other part of the explorer works without a single key on the server. |
-| **A hot wallet on a public web server** | Whoever breaks into the server takes the float. So does a bug in the payout code: a wrong price, a deposit counted twice, a payout to the wrong address. |
-| **Price** | The float has to be priced against a thin market. Quote too low and it is drained; quote too high and nobody uses it. Somebody has to watch it and refill it. |
-| **Reversals** | A deposit can be replaced or reorganised away after a payout went out. Waiting for confirmations fixes that and takes the smoothness with it. |
-| **The law** | Taking one coin and paying out another as a business is regulated in many places, with registration and identity checks. That is a question for a lawyer before a line of code, and not one this document can answer. |
-
-If it is ever built, the way to keep it honest is to make it a **maker on the
-board**: a burner, run by the operator, that posts offers and answers takers by
-itself. Each swap is then an ordinary atomic swap, visitors deposit nothing
-with the operator, and the float at risk is what is locked in open swaps. That
-needs the burner's swap engine to run without a browser, which it does not do
-today.
+**A server that pays out by itself.** The first version of this document set
+out why a prefunded account that swaps automatically was not built: the server
+would hold a key that spends real coins. The treasury desk (section 1) is what
+came of it: the same stock and the same short path for the buyer, with the key
+and the payout left in the operator's hands.
 
 **BSTY on SimpleSwap itself.** The shortest path of all would be SimpleSwap
 listing BSTY. That is theirs to decide: a project can apply to them for a
@@ -259,7 +384,7 @@ the whole way, with no change here.
 exchange card shows Biconomy's price. The explorer does not compute a price of
 its own, and does not say which rate is fair.
 
-## 5. Settings
+## 6. Settings
 
 In `.env` (see `.env.example`):
 
@@ -271,7 +396,19 @@ In `.env` (see `.env.example`):
 | `SIMPLESWAP_FIAT_API_KEY` | | Key for card and bank exchanges (type Fiat or All types). Optional. |
 | `SIMPLESWAP_FORWARD_CLIENT_IP` | `false` | Send the visitor's internet address to SimpleSwap. |
 | `SIMPLESWAP_API_URL` | `https://api.simpleswap.io` | For the stand-in below. |
-| `BICONOMY_ENABLED` | `true` | The exchange card. No key is involved. |
+| `TREASURY_ENABLED` | `false` | The treasury desk. It only opens when every setting below that has no default is there; the API's log says which one is missing. |
+| `TREASURY_INTAKE_ADDRESS` | | Your own receiving address for the intake coin. Every payment is delivered there. |
+| `TREASURY_RATE` | | BSTY given for one intake coin. |
+| `TREASURY_ADMIN_TOKEN` | | Opens `/desk`. At least 24 characters. |
+| `TREASURY_INTAKE` | `ltc:ltc` | The coin the desk is paid in, as SimpleSwap names it (`ticker:network`). |
+| `TREASURY_INTAKE_EXTRA_ID` | | Memo or tag of the intake address, for coins that need one. |
+| `TREASURY_MIN`, `TREASURY_MAX` | | Smallest and largest order, in the intake coin. |
+| `TREASURY_PAYOUT_HOURS` | `24` | How soon you promise to send. Shown to buyers. |
+| `TREASURY_CONTACT` | | An email address or https link buyers can reach the desk at. |
+| `TREASURY_NAME` | `GlobalBoost` | Who runs the desk, as the page names them. |
+| `TREASURY_OPEN` | `true` | `false`: no new orders for now. Orders already made go on. |
+| `TREASURY_CARD` | `true` | `false`: coins only, no card or bank payments at the desk. |
+| `BICONOMY_ENABLED` | `true` | The optional exchange part. No key is involved. |
 | `BICONOMY_SYMBOL` | `BSTY_USDT` | The pair. |
 | `BICONOMY_TRADE_URL` | `https://www.biconomy.com/exchange/BSTY_USDT` | The page the buttons open. |
 | `BICONOMY_API_URL` | `https://api.biconomy.com` | For the stand-in below. |
@@ -281,7 +418,7 @@ The server has to be able to reach `api.simpleswap.io` and `api.biconomy.com`
 over HTTPS. `GET /api/v1/site` reports what is switched on, without anything
 secret.
 
-## 6. Working on it without keys
+## 7. Working on it without keys
 
 `scripts/dev/swap-standin.mjs` answers like SimpleSwap and Biconomy, with
 made-up currencies and prices. Exchanges move from waiting to finished by
@@ -293,11 +430,15 @@ node scripts/dev/swap-standin.mjs      # http://127.0.0.1:3900
 # in another terminal, with the usual backend settings:
 SIMPLESWAP_API_URL=http://127.0.0.1:3900 SIMPLESWAP_API_KEY=standin-key \
 SIMPLESWAP_FIAT_API_KEY=standin-fiat-key BICONOMY_API_URL=http://127.0.0.1:3900 npm run dev
+
+# the same, with a treasury desk (a made-up address and a throwaway token):
+TREASURY_ENABLED=true TREASURY_INTAKE_ADDRESS=ltc1qtreasuryaddressxxxxxxxxxxxxxxxxxxxxxx \
+TREASURY_RATE=2500 TREASURY_MIN=0.05 TREASURY_MAX=5 TREASURY_ADMIN_TOKEN=$(openssl rand -base64 32) ...
 ```
 
 Nothing in it is real: no coins, no prices.
 
-## 7. What was tested, and what was not
+## 8. What was tested, and what was not
 
 - **The board reads what the burner writes.** `backend/test/swapboard.test.ts`
   uses offers and answers made by the burner's own encoder (burner commit
@@ -311,6 +452,20 @@ Nothing in it is real: no coins, no prices.
   against stand-ins: the documented paths and body, the key in the header and
   in nothing that comes back, every kind of failure in words, the fiat key for
   fiat currencies, order book prices.
+- **The treasury desk** (`backend/test/treasury.test.ts`, and
+  `backend/test/treasury.api.test.ts` with `TEST_DATABASE_URL`): what is owed,
+  in whole numbers and rounded down; off unless every setting is there; a card
+  order whose payment goes to the operator's address with the fiat key and a
+  coin order with the other key; the order following the payment; marked as
+  sent only by a payment of exactly what is owed, to the right address, after
+  it fell due, and one payment for one order; the desk page behind its token;
+  naming a payment; cancelling; closed for new orders; coins only. In Chrome
+  against the stand-in: the whole way from the form to "BSTY sent", on the
+  buyer's page and on the desk page.
+- **Which key reads what** (`backend/test/simpleswap.test.ts`): pairs, limits,
+  estimates and exchanges with a card or bank currency go out with the fiat (or
+  all types) key and everything else with the plain key; an exchange is read
+  with the key that made it.
 - **The pages, in Chrome,** against the stand-in and a real PostgreSQL: search
   a currency, estimate, a wrong address caught, create an exchange, watch the
   status move, find it again after a reload; put a burner-made offer on the
@@ -329,6 +484,9 @@ snake_case). That is a check against documentation, not against the running
 service. Before announcing: set the keys, make one small real exchange from the
 page, and look at `GET /api/v1/swap/bsty-market` on the server. If a field is
 named differently, `backend/src/lib/simpleswap.ts` is the one place to change.
+
+**Not tested: the desk with real money.** No payment has gone through it. Do
+one small order yourself, by card and with a coin, before telling anybody.
 
 **Not tested: a swap on live chains.** See "The burner's own warning applies"
 above.

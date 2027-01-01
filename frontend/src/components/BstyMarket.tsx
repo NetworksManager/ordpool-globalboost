@@ -68,16 +68,23 @@ export function BstyMarketCard() {
   );
 }
 
-/** The compact card for the dashboard and the marketplace: price, open offers, and the three ways. */
+/** The compact card for the dashboard and the marketplace: the ways to BSTY that are switched on, open offers, and the exchange price as a footnote. */
 export function GetBstyCard({ title = 'Get BSTY', blurb }: { title?: string; blurb?: string }) {
   const { site } = useSite();
+  const desk = site.swap.treasury;
   const market = useApi<BstyMarket>(site.swap.biconomy.enabled ? '/swap/bsty-market' : null);
   const offers = useApi<{ total: number; items: BoardOffer[] }>(site.swap.board.enabled ? '/swap/offers?give=bsty&limit=1' : null);
   const m = market.data?.available ? market.data : null;
   return (
     <Card title={title} more={<Link to="/swap">All ways ›</Link>}>
-      <p className="small muted" style={{ marginTop: 0 }}>{blurb ?? 'BSTY pays for inscriptions and for what is on the market. Three ways to get some, from no trust needed to an exchange account.'}</p>
+      <p className="small muted" style={{ marginTop: 0 }}>{blurb ?? 'BSTY pays for inscriptions and for what is on the market. Each way to get some says whom it asks you to trust.'}</p>
       <div className="get-bsty">
+        {desk.enabled && desk.open && (
+          <Link to="/swap?via=desk" className="get-way">
+            <span className="row" style={{ gap: 8 }}><b>{desk.card ? 'With a card, or any coin' : 'With any coin'}</b> <TrustBadge kind="desk" /></span>
+            <span className="small dim">Buy from the {desk.name} treasury. It sends BSTY from its own stock to your burner wallet.</span>
+          </Link>
+        )}
         {site.swap.board.enabled && (
           <Link to="/swap?via=atomic" className="get-way">
             <span className="row" style={{ gap: 8 }}><b>Swap BTC, LTC or DOGE</b> <TrustBadge kind="trustless" /></span>
@@ -86,15 +93,15 @@ export function GetBstyCard({ title = 'Get BSTY', blurb }: { title?: string; blu
         )}
         <Link to="/swap?via=simpleswap" className="get-way">
           <span className="row" style={{ gap: 8 }}><b>Any coin{site.swap.simpleswap.fiat ? ' or a card' : ''}</b> <TrustBadge kind="third-party" /></span>
-          <span className="small dim">SimpleSwap turns it into LTC, BTC, DOGE or USDT. Then go on to BSTY.</span>
+          <span className="small dim">SimpleSwap turns it into LTC, BTC or DOGE. Then go on to BSTY.</span>
         </Link>
-        {site.swap.biconomy.enabled && (
-          <Link to="/swap?via=biconomy" className="get-way">
-            <span className="row" style={{ gap: 8 }}><b>USDT on Biconomy</b> <TrustBadge kind="exchange" /></span>
-            <span className="small dim">{m?.last ? `Last price ${plain(m.last, 4)} USDT per BSTY.` : 'The BSTY/USDT order book.'}</span>
-          </Link>
-        )}
       </div>
+      {site.swap.biconomy.enabled && (
+        <p className="small dim" style={{ marginBottom: 0 }}>
+          {m?.last ? <>Last price on the Biconomy exchange: {plain(m.last, 4)} USDT per BSTY. </> : null}
+          <Link to="/swap?via=biconomy">Buying on the exchange</Link> is the optional, longest way.
+        </p>
+      )}
     </Card>
   );
 }

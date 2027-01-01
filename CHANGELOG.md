@@ -10,8 +10,17 @@ hand-offs are links that open the burner in its own tab. No key and no coin pass
 seller-signed offers of the market are unchanged. `docs/BURNER.md` lists every link and what is left to do on the
 burner's side.
 
-**Get BSTY** at `/swap`, with a card on the dashboard and on the market. Three ways, each labelled with whom it
-asks you to trust, and a finder ("What do you have?") that puts them in order:
+**Get BSTY** at `/swap`, with a card on the dashboard and on the market. Each way is labelled with whom it asks
+you to trust, and a finder ("What do you have?") puts them in order:
+
+- *You pay first:* the **treasury desk**, the shortest way from a credit card to BSTY. The operator sells BSTY from
+  a wallet of its own. A buyer pastes the address of a burner wallet made a moment ago (or any address), pays by
+  card or with a coin through SimpleSwap, and the operator sends the BSTY; the buyer's burner arrives funded. The
+  explorer keeps the order, follows the payment, works out what is owed in whole boosts, and finds the payout on
+  the chain. It holds no key and sends nothing: the operator pays out by hand, from `/desk`, which lists what is
+  due and opens the treasury's burner on each payment. **Off by default.** It needs the `TREASURY_` settings in
+  `.env` (an intake address, a price, a desk token), and a decision by the operator: buyers pay before delivery,
+  and selling coins for money is regulated in many places. Migration 5.
 
 - *Trustless:* atomic swaps between BSTY and BTC, LTC or DOGE, person to person, in the burner. The explorer is
   the notice board where offers and the answers to them meet. It reads the burner's own offer text and holds
@@ -19,15 +28,22 @@ asks you to trust, and a finder ("What do you have?") that puts them in order:
 - *Third party:* SimpleSwap, for any other coin (and card or bank payments with the fiat key). The explorer passes
   requests on with the operator's affiliate key, which stays on the server, and follows each exchange to its end.
   **Needs `SIMPLESWAP_API_KEY`** from partners.simpleswap.io; without it that part of the page says so.
-- *Exchange:* BSTY/USDT on Biconomy, from its public prices: last price, order book, what an amount would buy, and
-  the steps as a list to tick off. The explorer never asks for exchange keys and places no orders.
+- *Exchange (optional):* BSTY/USDT on Biconomy, from its public prices: last price, order book, what an amount
+  would buy, and the steps as a list to tick off. It is the longest way, so it is folded away at the end of the
+  page and never the suggested one. The explorer never asks for exchange keys and places no orders.
 
-`docs/SWAP.md` has the design, the trust each way asks for, what was considered and not built (a prefunded
-account), and what was and was not tested.
+SimpleSwap takes two keys: `SIMPLESWAP_API_KEY` (type Crypto or All types) for coin to coin, and
+`SIMPLESWAP_FIAT_API_KEY` (type Fiat or All types) for anything with a card or bank currency in it. Each request
+goes out with the right one, and an exchange is read with the key that made it. The client follows SimpleSwap's
+API reference: the amount to send, the memo or tag flag, currencies that are switched off, and optional fields.
 
-**Quick inscribe.** `/inscribe` opens on a short form: take or choose a photo, or write a few words, give it a
-title, paste an address. Pictures are made small in the browser (Small, Standard, Large, or the original), which
-also leaves out what the camera wrote into them. The fee is the recommended one. "All fields" is the earlier form,
+`docs/SWAP.md` has the design, the trust each way asks for, how to run the desk and what it puts at risk, what
+was considered and not built (automatic payouts), and what was and was not tested.
+
+**Simple inscribe.** `/inscribe` opens on a short form, "Simple": take or choose a photo, or write a few words,
+give it a title if you like, paste an address, press one button. Pictures are made small in the browser (Small, Standard, Large, or the original), which
+also leaves out what the camera wrote into them. The fee is the recommended one. "Advanced" is the earlier form with every field
+(tags, categories, places, news and event fields, metaprotocol, parent, delegate, raw metadata),
 unchanged, and links with a template or an inscription to copy open it directly.
 
 **Privacy.** The web server no longer keeps an access log unless `ACCESS_LOG` says so. `/privacy` tells visitors

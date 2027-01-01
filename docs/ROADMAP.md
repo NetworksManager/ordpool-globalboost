@@ -12,8 +12,9 @@ code and tested as described; "Partly" names what exists and what is missing;
 | `/swap`: from any coin to BSTY, with the trust each way asks for on its label | Done (`docs/SWAP.md`). |
 | Atomic swap board for BSTY against BTC, LTC and DOGE | Done: offers and answers made in the burner meet here. The burner calls its swaps a preview until one has been made on live chains. |
 | SimpleSwap for the first leg (any coin, and card or bank with the fiat key) | Done behind the operator's key, tested against a stand-in. **Needs `SIMPLESWAP_API_KEY` and one small real exchange.** |
-| BSTY/USDT on Biconomy: price, order book, guided steps | Done with public data. The explorer does not trade. |
-| Quick inscribe: a photo or a few words, made small on the device | Done. All fields are unchanged beside it. |
+| The treasury desk: a card or any coin for BSTY from the operator's own stock | Built, off by default (`docs/SWAP.md`, section 1). Orders, payment tracking, the payout found on the chain, a desk page for the operator. No key on the server; the operator pays out by hand. **Needs the `TREASURY_` settings, a decision on the legal side, and one small real order.** |
+| BSTY/USDT on Biconomy: price, order book, guided steps | Done with public data, as the optional way at the end of the page. The explorer does not trade. |
+| Simple inscribe: a photo or a few words, an optional title, one button, made small on the device | Done, and the default. Every other field is under Advanced, unchanged. |
 | No access log by default, a privacy page that says what is true | Done (`docs/PRIVACY.md`). An onion service is documented, not built. |
 | Links to the burner, the desktop wallet and bsty-miner | Done: header, dashboard, footer, `/ecosystem`. |
 

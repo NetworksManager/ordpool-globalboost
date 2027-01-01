@@ -402,20 +402,40 @@ export class SimpleSwap {
     const made = normalizeExchange(await this.call('POST', '/v3/exchanges', { body, fiat, clientIp }));
     // The amount to send is the one just asked for, should the answer leave it out.
     if (!made.from.amount) made.from.amount = r.amount;
+    this.remember(made.id, fiat);
     return made;
   }
 
-  /** One exchange made with this explorer's key. Asked at most every five seconds. */
+  /**
+   * One exchange made with this explorer's keys. Asked at most every five seconds.
+   *
+   * An exchange belongs to the key that made it: the plain key for coin to coin, the fiat (or
+   * all types) key when a card or bank payment is part of it. The id does not say which, so the
+   * key that made it is remembered while this process runs, and tried first. After a restart,
+   * or for an id from elsewhere, the plain key is tried and then the other one.
+   */
   exchange(id: string): Promise<SwapExchange> {
     return this.cache.get(`exchange:${id}`, 5_000, async () => {
       const path = `/v3/exchanges/${encodeURIComponent(id)}`;
+      const first = this.madeWithFiat.get(id) === true && this.fiatEnabled;
       try {
-        return normalizeExchange(await this.call('GET', path));
+        return normalizeExchange(await this.call('GET', path, { fiat: first }));
       } catch (err) {
-        // The id does not say which of the two keys made the exchange.
-        if (this.fiatEnabled && err instanceof ProviderError && (err.status === 404 || err.status === 501)) return normalizeExchange(await this.call('GET', path, { fiat: true }));
-        throw err;
+        // "Not found", "not yours" and "bad request" can all mean: made with the other key.
+        const other = err instanceof ProviderError && [400, 403, 404, 501].includes(err.upstream ?? err.status);
+        if (!other || !this.fiatEnabled || !this.o.apiKey) throw err;
+        const found = normalizeExchange(await this.call('GET', path, { fiat: !first }));
+        this.remember(id, !first);
+        return found;
       }
     });
+  }
+
+  /** Which key made which exchange. Bounded: the oldest are forgotten first. */
+  private madeWithFiat = new Map<string, boolean>();
+  private remember(id: string, fiat: boolean): void {
+    this.madeWithFiat.delete(id);
+    this.madeWithFiat.set(id, fiat);
+    if (this.madeWithFiat.size > 5000) this.madeWithFiat.delete(this.madeWithFiat.keys().next().value as string);
   }
 }

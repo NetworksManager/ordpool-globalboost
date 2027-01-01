@@ -140,7 +140,7 @@ export function MarketPage() {
           </>
         )}
       </Card>
-      <GetBstyCard title="Need BSTY to buy?" blurb="Prices here are in BSTY. Three ways to get some, from no trust needed to an exchange account." />
+      <GetBstyCard title="Need BSTY to buy?" blurb="Prices here are in BSTY. Each way to get some says whom it asks you to trust." />
     </>
   );
 }

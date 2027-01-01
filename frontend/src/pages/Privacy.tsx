@@ -58,7 +58,10 @@ export function PrivacyPage() {
               {p.swapForwardsAddress ? ' on this installation also your internet address, because the operator switched that on.' : ' sees this server’s internet address, not yours.'}
               {' '}It can hold a swap for checks under its own rules. Card and bank payments go through a payment provider that asks who you are.
             </li>
-            <li><b>Biconomy (exchange).</b> The server reads public prices. Your browser does not contact the exchange until you follow a link there. An account at an exchange is tied to whatever the exchange asks of you.</li>
+            {site.swap.treasury.enabled && (
+              <li><b>The {site.swap.treasury.name} treasury desk (you pay first).</b> An order keeps the BSTY address you gave, what you paid with and how much, the id of the SimpleSwap exchange that carried the payment, and later the transaction that paid you. No name, no email and no internet address. Whoever has the order id can see the order. Paid orders are kept as the desk's books; unpaid ones are deleted after sixty days. The payment itself is a SimpleSwap exchange, as above.</li>
+            )}
+            <li><b>Biconomy (exchange, optional).</b> The server reads public prices. Your browser does not contact the exchange until you follow a link there. An account at an exchange is tied to whatever the exchange asks of you.</li>
             <li><b>Atomic swaps (trustless).</b> An offer on the board is public and contains two public keys of the burner that made it. An answer is shown to the maker only. Both locks of a swap carry the same hash, so the two halves can be matched across the two chains by anybody.</li>
             <li>Ids of your swaps and the manage codes of your offers and listings are kept in this browser's storage, so the pages can show them again. Clearing the site's data removes them.</li>
           </ul>

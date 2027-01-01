@@ -101,7 +101,7 @@ export const config = {
     url: env('BURNER_URL', 'https://burner.globalboost.ai/'),
   },
 
-  /** Getting BSTY: the three ways on /swap (docs/SWAP.md). None of them gives the explorer a key or a coin. */
+  /** Getting BSTY: the ways on /swap (docs/SWAP.md). None of them gives the explorer a key or a coin. */
   swap: {
     simpleswap: {
       /** Affiliate API key from partners.simpleswap.io. Empty: the SimpleSwap part of /swap is off. Never sent to browsers. */
@@ -120,6 +120,36 @@ export const config = {
       symbol: env('BICONOMY_SYMBOL', 'BSTY_USDT'),
       tradeUrl: env('BICONOMY_TRADE_URL', 'https://www.biconomy.com/exchange/BSTY_USDT'),
       timeoutMs: envInt('BICONOMY_TIMEOUT_MS', 10_000),
+    },
+    /**
+     * The treasury desk: the operator sells BSTY out of its own stock to people who pay with a card or a coin
+     * through SimpleSwap (docs/SWAP.md). The explorer keeps the orders; it holds no key and sends nothing.
+     * Off unless TREASURY_ENABLED is on and every part below is set.
+     */
+    desk: {
+      enabled: envBool('TREASURY_ENABLED', false),
+      /** False: the desk takes no new orders (out of stock, away). Orders already made and the desk page go on. */
+      open: envBool('TREASURY_OPEN', true),
+      /** False: the desk takes coins only, not card or bank payments. */
+      card: envBool('TREASURY_CARD', true),
+      /** Who runs the desk, as the page names them. */
+      name: env('TREASURY_NAME', 'GlobalBoost'),
+      /** The one coin the desk is paid in, as SimpleSwap names it (ticker:network). */
+      intake: env('TREASURY_INTAKE', 'ltc:ltc'),
+      /** The operator's own receiving address for that coin. A public address, not a key. */
+      address: process.env.TREASURY_INTAKE_ADDRESS || '',
+      extraId: process.env.TREASURY_INTAKE_EXTRA_ID || '',
+      /** BSTY paid for one intake coin. The operator sets the price and changes it here. */
+      rate: process.env.TREASURY_RATE || '',
+      /** Smallest and largest order, in the intake coin. Empty: no limit of the desk's own. */
+      min: process.env.TREASURY_MIN || '',
+      max: process.env.TREASURY_MAX || '',
+      /** How soon the operator promises to send the BSTY, in hours. Shown to buyers. */
+      hours: envInt('TREASURY_PAYOUT_HOURS', 24),
+      /** How buyers reach the desk: an email address or an https link. Shown on every order. */
+      contact: process.env.TREASURY_CONTACT || '',
+      /** Opens the desk page (/desk) for the operator. At least 24 characters. Never sent to browsers by the server. */
+      adminToken: process.env.TREASURY_ADMIN_TOKEN || '',
     },
     board: {
       /** Notice board for atomic swap offers made in GlobalBoost Burner. */

@@ -298,7 +298,7 @@ export function spread(m: Pick<BstyMarket, 'bid' | 'ask'>): number | null {
 
 // ---- Which way to go ----
 
-export type Via = 'atomic' | 'simpleswap' | 'biconomy';
+export type Via = 'desk' | 'atomic' | 'simpleswap' | 'biconomy';
 export type Have = 'btc' | 'ltc' | 'doge' | 'usdt' | 'other' | 'card';
 
 export interface Plan {
@@ -308,20 +308,42 @@ export interface Plan {
   steps: string[];
   /** When the way starts at SimpleSwap: what to swap into there. */
   swapTo?: string;
+  /** The treasury desk: opened on a card payment or on a coin. */
+  pay?: 'card' | 'coin';
+  /** A way that exists, listed last, and never the suggested one. */
+  optional?: boolean;
+}
+
+export interface Ways {
+  simpleswap: boolean;
+  fiat: boolean;
+  biconomy: boolean;
+  board: boolean;
+  /** The treasury desk, when the operator runs one. `intake` is the coin it is paid in ("ltc:ltc"). */
+  desk?: { name: string; intake: string; card: boolean } | null;
 }
 
 /**
- * The ways from what somebody has to BSTY, the suggested one first: the way
- * that trusts the fewest parties, and for USDT the exchange, which takes it
- * as it is. `simpleswap`, `fiat`, `biconomy` and `board` say what the operator
- * has switched on.
+ * The ways from what somebody has to BSTY, the suggested one first.
+ *
+ * With BTC, LTC or DOGE the person to person swap comes first: it trusts
+ * nobody. For everything else, and above all for a card, the treasury desk
+ * comes first when the operator runs one: it has the fewest steps, and says
+ * plainly that the buyer pays first. The exchange is always last and marked
+ * optional. `on` says what the operator has switched on.
  */
-export function plansFor(have: Have, on: { simpleswap: boolean; fiat: boolean; biconomy: boolean; board: boolean }): Plan[] {
+export function plansFor(have: Have, on: Ways): Plan[] {
   const out: Plan[] = [];
   const direct = have === 'btc' || have === 'ltc' || have === 'doge';
   const ticker = have.toUpperCase();
   if (on.board && direct) {
     out.push({ via: 'atomic', title: `Swap ${ticker} for BSTY with another person, nobody in between`, steps: ['Open GlobalBoost Burner and put some of your ' + ticker + ' in it.', 'Take an offer from the board, or make your own.', 'Both wallets lock, and one secret opens both locks. You end up with BSTY in the burner.'] });
+  }
+  const desk = on.desk ?? null;
+  // The desk is paid through a swap into its own coin, so that coin itself does not go this way.
+  if (desk && (have === 'card' ? desk.card : have !== desk.intake.split(':')[0])) {
+    const pay = have === 'card' ? 'Pay by card.' : `Pay with your ${have === 'other' ? 'coin' : ticker}.`;
+    out.push({ via: 'desk', pay: have === 'card' ? 'card' : 'coin', title: `Buy from the ${desk.name} treasury`, steps: ['Make a burner wallet in one tap and copy its BSTY address.', `${pay} The payment runs through SimpleSwap.`, `${desk.name} sends the BSTY to your address. You pay first and trust ${desk.name} to send.`] });
   }
   const start = have === 'card' ? (on.fiat ? 'Pay by card through SimpleSwap' : null) : on.simpleswap ? (have === 'other' ? 'Swap your coin at SimpleSwap' : `Swap your ${ticker} at SimpleSwap`) : null;
   if (on.board && !direct && start) {
@@ -330,9 +352,7 @@ export function plansFor(have: Have, on: { simpleswap: boolean; fiat: boolean; b
   if (on.biconomy) {
     const toUsdt = have === 'usdt' ? 'Send your USDT to your Biconomy deposit address.' : start ? `${start} for USDT, sent to your Biconomy deposit address.` : 'Get USDT into your Biconomy account.';
     const swapFirst = have !== 'usdt' && !!start;
-    const plan: Plan = { via: swapFirst ? 'simpleswap' : 'biconomy', ...(swapFirst ? { swapTo: 'usdt:eth' } : {}), title: 'Through the exchange', steps: [toUsdt, 'Buy BSTY with it on the BSTY/USDT market.', 'Withdraw the BSTY to your own gb1 address.'] };
-    if (have === 'usdt') out.unshift(plan);
-    else out.push(plan);
+    out.push({ via: swapFirst ? 'simpleswap' : 'biconomy', ...(swapFirst ? { swapTo: 'usdt:eth' } : {}), optional: true, title: 'Through an exchange (optional)', steps: [toUsdt, 'Buy BSTY with it on the BSTY/USDT market. This needs an account at the exchange.', 'Withdraw the BSTY to your own gb1 address.'] });
   }
   return out;
 }

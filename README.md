@@ -55,9 +55,9 @@ public REST and WebSocket API.
   when they enter the mempool and again when they confirm (WebSocket, with polling as a fallback). Filter by category, place,
   text and date, sort by chain order or news date, read by day or as a flat list of events, preview each page in a sandbox.
   News inscriptions are recognised by their metaprotocol, their metadata title, or a dated list of events on an HTML page.
-- **Inscribe tool** (`/inscribe`). *Quick* is a short form: take or choose a photo, or write a few words, add a title, paste an
+- **Inscribe tool** (`/inscribe`). *Simple*, the default, is a short form: take or choose a photo, or write a few words, add a title, paste an
   address. Pictures are made small in the browser, which also leaves out what the camera wrote into them, and the fee is the
-  recommended one. *All fields* has forms for every field inscription pages show (text, HTML, JSON, images or any file, delegate,
+  recommended one. *Advanced* has forms for every field inscription pages show (text, HTML, JSON, images or any file, delegate,
   event-style metadata like the news inscriptions, simple fields, collection traits or raw JSON, metaprotocol, parent), a live
   preview, the metadata's CBOR size, the fee in boosts, and warnings for ord-globalboost curses. Finish directly in the browser
   (a one-time Taproot key that never leaves the page, a recovery file to download before paying, a commit address watched for
@@ -85,11 +85,13 @@ public REST and WebSocket API.
   inscribe and swap pages open the burner on the right screen with the listing, the inscription, or the address and amount
   filled in. The hand-offs are links into a separate tab; no key and no coin passes through the explorer.
   See [docs/BURNER.md](docs/BURNER.md).
-- **Get BSTY** (`/swap`), from any coin, three ways, each labelled with whom it asks you to trust:
+- **Get BSTY** (`/swap`), from a card or any coin, each way labelled with whom it asks you to trust:
+  the **treasury desk** (off until the operator sets it up), where the operator sells BSTY from its own stock to people who pay
+  with a card or a coin, fills their burner wallet, and says plainly that the buyer pays first;
   **trustless** atomic swaps between BSTY and BTC, LTC or DOGE in the burner, with the explorer as the notice board for offers;
-  **third party** swaps of any other coin (and card or bank payments) through SimpleSwap, behind the operator's affiliate key;
-  and the BSTY/USDT market of the **exchange** Biconomy, with its price, its order book and the steps. A finder puts them in
-  order for what you have. See [docs/SWAP.md](docs/SWAP.md).
+  **third party** swaps of any other coin (and card or bank payments) through SimpleSwap, behind the operator's affiliate keys.
+  The BSTY/USDT market of the **exchange** Biconomy is there as an optional way, folded away at the end. A finder puts the ways
+  in order for what you have. The operator's side of the desk is `/desk`. See [docs/SWAP.md](docs/SWAP.md).
 - **Privacy** (`/privacy`): what the explorer sees and keeps, said in plain words from what the server reports about this
   installation. No access log unless the operator turns one on. See [docs/PRIVACY.md](docs/PRIVACY.md).
 
@@ -320,7 +322,11 @@ All settings are environment variables (see [`.env.example`](.env.example) for e
 | `SIMPLESWAP_API_KEY` | | Affiliate key from partners.simpleswap.io. Empty: SimpleSwap is off on `/swap`. Stays on the server |
 | `SIMPLESWAP_FIAT_API_KEY` | | Key for card and bank exchanges: type Fiat or All types (optional) |
 | `SIMPLESWAP_FORWARD_CLIENT_IP` | `false` | Tell SimpleSwap the visitor's internet address |
-| `BICONOMY_ENABLED` / `BICONOMY_SYMBOL` / `BICONOMY_TRADE_URL` | `true` / `BSTY_USDT` / Biconomy's page | The exchange card on `/swap`. Public prices only, no key |
+| `TREASURY_ENABLED` | `false` | The treasury desk on `/swap` and `/desk`: selling BSTY from your own wallet. Opens only with the next three set. Read [docs/SWAP.md](docs/SWAP.md) first |
+| `TREASURY_INTAKE_ADDRESS` / `TREASURY_RATE` / `TREASURY_ADMIN_TOKEN` | | Your receiving address for the intake coin, BSTY given per intake coin, and the token that opens `/desk` (24 characters or more) |
+| `TREASURY_INTAKE` / `TREASURY_MIN` / `TREASURY_MAX` / `TREASURY_PAYOUT_HOURS` / `TREASURY_CONTACT` / `TREASURY_NAME` | `ltc:ltc` / / / `24` / / `GlobalBoost` | The coin the desk is paid in, order limits in that coin, the promise and contact shown to buyers, who runs it |
+| `TREASURY_OPEN` / `TREASURY_CARD` | `true` / `true` | `false` stops new orders for now / takes coins only |
+| `BICONOMY_ENABLED` / `BICONOMY_SYMBOL` / `BICONOMY_TRADE_URL` | `true` / `BSTY_USDT` / Biconomy's page | The optional exchange part of `/swap`. Public prices only, no key |
 | `SWAP_BOARD_ENABLED` / `SWAP_BOARD_MAX_OPEN` | `true` / `500` | The atomic swap notice board |
 | `ACCESS_LOG` | `discard` | Whether the web server logs visits: `discard`, `stdout` or `file /data/access.log` ([docs/PRIVACY.md](docs/PRIVACY.md)) |
 | `ONION_URL` | | The explorer's onion address, if you run one |
@@ -434,7 +440,10 @@ The explorer follows ord where GlobalBoost allows it:
 - Getting BSTY (`/swap`) adds no key and no coin to the server. The swap board stores offer and answer texts from the burner
   (public keys and amounts, verified before they are stored) and hashes of manage codes. The SimpleSwap affiliate key is read
   from the environment, sent only to SimpleSwap in a header, and never part of a response or a log line; what people type is
-  checked before it is passed on, and creating an exchange is rate limited. Biconomy is only asked for public prices. What
+  checked before it is passed on, and creating an exchange is rate limited. Biconomy is only asked for public prices. The
+  treasury desk, when the operator runs one, adds orders (an address, amounts, an exchange id) and a token that opens the desk
+  page: still no key and no coin, because the operator pays out from a wallet of its own and the explorer finds the payment on
+  the chain. What
   each way asks visitors to trust is in [docs/SWAP.md](docs/SWAP.md).
 - GlobalBoost Burner is opened by link in a tab of its own. The explorer cannot read its storage, and a link is only built
   from values that are what they should be (an inscription id, a listing number, an address).

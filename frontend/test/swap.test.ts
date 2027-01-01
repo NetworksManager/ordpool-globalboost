@@ -118,20 +118,48 @@ describe('what this browser remembers', () => {
 
 describe('which way to BSTY', () => {
   const all = { board: true, simpleswap: true, fiat: true, biconomy: true };
+  const desk = { name: 'GlobalBoost', intake: 'ltc:ltc', card: true };
 
   it('puts the person to person swap first for BTC, LTC and DOGE', () => {
     for (const have of ['btc', 'ltc', 'doge'] as const) {
       const plans = plansFor(have, all);
       expect(plans[0].via).toBe('atomic');
-      expect(plans.at(-1)).toMatchObject({ via: 'simpleswap', swapTo: 'usdt:eth', title: 'Through the exchange' });
+      expect(plans.at(-1)).toMatchObject({ via: 'simpleswap', swapTo: 'usdt:eth', title: 'Through an exchange (optional)', optional: true });
     }
   });
 
   it('routes other coins and cards through SimpleSwap, to LTC first', () => {
     expect(plansFor('other', all).map((p) => [p.via, p.swapTo])).toEqual([['simpleswap', 'ltc:ltc'], ['simpleswap', 'usdt:eth']]);
     expect(plansFor('card', all)[0].steps[0]).toMatch(/Pay by card through SimpleSwap for LTC/);
-    // USDT goes straight to the exchange, and can also be swapped to LTC for the board.
-    expect(plansFor('usdt', all).map((p) => p.via)).toEqual(['biconomy', 'simpleswap']);
+  });
+
+  it('never suggests the exchange: it is last, and marked optional, even for USDT', () => {
+    for (const have of ['btc', 'ltc', 'doge', 'usdt', 'other', 'card'] as const) {
+      for (const on of [all, { ...all, desk }]) {
+        const plans = plansFor(have, on);
+        const optional = plans.filter((p) => p.optional);
+        expect(optional).toHaveLength(1);
+        expect(plans.at(-1)).toBe(optional[0]);
+        expect(optional[0].title).toMatch(/exchange \(optional\)/);
+        if (plans.length > 1) expect(plans[0].optional).toBeFalsy();
+      }
+    }
+    expect(plansFor('usdt', all).map((p) => p.via)).toEqual(['simpleswap', 'biconomy']);
+  });
+
+  it('puts the treasury desk first for a card and for coins that cannot swap person to person', () => {
+    const card = plansFor('card', { ...all, desk });
+    expect(card[0]).toMatchObject({ via: 'desk', pay: 'card', title: 'Buy from the GlobalBoost treasury' });
+    // It says who is trusted, in the steps themselves.
+    expect(card[0].steps.at(-1)).toMatch(/You pay first and trust GlobalBoost to send/);
+    expect(plansFor('other', { ...all, desk }).map((p) => p.via)).toEqual(['desk', 'simpleswap', 'simpleswap']);
+    expect(plansFor('usdt', { ...all, desk })[0]).toMatchObject({ via: 'desk', pay: 'coin' });
+    // BTC and DOGE can swap with nobody in between: that stays first, the desk second.
+    expect(plansFor('btc', { ...all, desk }).map((p) => p.via)).toEqual(['atomic', 'desk', 'simpleswap']);
+    // The coin the desk is paid in does not go through the desk, and a card only when cards are set up.
+    expect(plansFor('ltc', { ...all, desk }).map((p) => p.via)).toEqual(['atomic', 'simpleswap']);
+    expect(plansFor('card', { ...all, desk: { ...desk, card: false } })[0].via).not.toBe('desk');
+    expect(plansFor('card', { ...all, desk: null })[0].via).toBe('simpleswap');
   });
 
   it('only offers what the operator has switched on', () => {

@@ -20,6 +20,7 @@ const TRUST: Record<Trust, { text: string; tone: string; title: string }> = {
   trustless: { text: 'Trustless', tone: 'green', title: 'Nobody holds your coins in between. Either both sides get what they agreed, or both get their own back.' },
   'third-party': { text: 'Third party', tone: 'amber', title: 'A swap service receives your coins and pays out. You trust it to do so.' },
   exchange: { text: 'Exchange', tone: 'purple', title: 'An exchange with accounts. You trust it with what you deposit until you withdraw.' },
+  desk: { text: 'You pay first', tone: 'navy', title: 'The operator of this explorer sells BSTY from its own stock. You pay first and trust it to send the BSTY afterwards.' },
 };
 
 /** Whom a way of swapping asks you to trust. */

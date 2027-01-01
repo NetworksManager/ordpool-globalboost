@@ -5,6 +5,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { config } from '../../config.js';
+import { deskInfo, deskSettings } from '../../lib/treasury.js';
 
 /** An https (or local http) address with a slash at the end, or null. */
 export function webAddress(text: string): string | null {
@@ -33,7 +34,12 @@ export function siteInfo(c = config) {
       board: { enabled: s.board.enabled, trust: 'trustless' },
       /** A third party swaps: you trust SimpleSwap with the coins you send it. */
       simpleswap: { enabled: !!s.simpleswap.apiKey, fiat: !!s.simpleswap.fiatApiKey, trust: 'third-party' },
-      /** An exchange with accounts: you trust Biconomy with what you deposit. */
+      /**
+       * The treasury desk: the operator sells BSTY from its own stock. You pay first and trust the
+       * operator to send. Only on when the operator has set every part of it.
+       */
+      treasury: deskInfo(deskSettings(s.desk, !!s.simpleswap.apiKey).desk, !!s.simpleswap.fiatApiKey),
+      /** An exchange with accounts: you trust Biconomy with what you deposit. Optional, and the longest way. */
       biconomy: { enabled: s.biconomy.enabled, symbol: s.biconomy.symbol, tradeUrl: webAddress(s.biconomy.tradeUrl)?.replace(/\/$/, '') ?? null, trust: 'exchange' },
     },
     privacy: {

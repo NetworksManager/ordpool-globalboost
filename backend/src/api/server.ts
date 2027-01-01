@@ -17,6 +17,7 @@ import exploreRoutes from './routes/explore.js';
 import marketRoutes from './routes/market.js';
 import swapRoutes from './routes/swap.js';
 import siteRoutes from './routes/site.js';
+import treasuryRoutes from './routes/treasury.js';
 import { registerWebsocket } from './ws.js';
 
 /** Errors as {"error": "..."} with a status that says whose fault it is. */
@@ -79,6 +80,7 @@ export async function buildServer(ctx: ApiContext, onBlock: (cb: () => void) => 
     await exploreRoutes(scope, ctx);
     await marketRoutes(scope, ctx, onBlock);
     await swapRoutes(scope);
+    await treasuryRoutes(scope);
     await siteRoutes(scope);
     registerWebsocket(scope, ctx, onBlock);
   });

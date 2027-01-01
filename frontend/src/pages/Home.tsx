@@ -11,10 +11,14 @@ import { Numbers } from '../components/News';
 import { BurnerStrip } from '../components/Burner';
 import { GetBstyCard } from '../components/BstyMarket';
 import { ECO } from '../lib/links';
+import { useSite } from '../lib/site';
 import { bsty, bytes, compact, difficulty, duration, hashrate, num, vbytes } from '../lib/format';
 import type { Stats } from './Stats';
 
 export function Home() {
+  const { site } = useSite();
+  // A card only where one can be used: at the treasury desk, or through SimpleSwap's card partner.
+  const card = (site.swap.treasury.enabled && site.swap.treasury.open && site.swap.treasury.card) || site.swap.simpleswap.fiat;
   useTitle(null);
   const { blocks, mempool, recent, blockTick } = useLive();
   const stats = useApi<Stats>('/stats', [blockTick]);
@@ -50,7 +54,7 @@ export function Home() {
       <BurnerStrip />
 
       <div className="quick-links">
-        <Link to="/swap" className="quick"><span className="q-icon">💱</span><span><b>Get BSTY</b><span className="dim small">From any coin, three ways</span></span></Link>
+        <Link to="/swap" className="quick"><span className="q-icon">💱</span><span><b>Get BSTY</b><span className="dim small">{card ? 'With a card or any coin' : 'From any coin'}</span></span></Link>
         <Link to="/inscribe" className="quick"><span className="q-icon">✍</span><span><b>Inscribe</b><span className="dim small">A photo or a few words, or every field</span></span></Link>
         <Link to="/market" className="quick"><span className="q-icon">🛒</span><span><b>Market</b><span className="dim small">Buy and sell, wallet to wallet</span></span></Link>
         <Link to="/news" className="quick"><span className="q-icon">📰</span><span><b>Live news</b><span className="dim small">On-chain headlines as they are broadcast</span></span></Link>

@@ -280,4 +280,39 @@ CREATE TABLE swap_answers (
 );
 `,
   },
+  {
+    version: 5,
+    name: 'treasury desk orders',
+    sql: `
+-- The treasury desk sells BSTY out of the operator's own stock. An order says where the BSTY
+-- goes and which SimpleSwap exchange carries the payment to the operator's address. No key and
+-- no coin is kept here: the operator pays from a wallet of its own, and the payment is found
+-- on the chain.
+CREATE TABLE treasury_orders (
+  id              text PRIMARY KEY,
+  status          text NOT NULL DEFAULT 'waiting',
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  exchange_id     text NOT NULL UNIQUE,
+  exchange_status text NOT NULL DEFAULT 'waiting',
+  pay_from        text NOT NULL,
+  pay_amount      text NOT NULL,
+  intake          text NOT NULL,
+  intake_expected text,
+  intake_received text,
+  rate            text NOT NULL,
+  owed            bigint,
+  address         text NOT NULL,
+  due_height      integer,
+  due_at          timestamptz,
+  payout_txid     text,
+  payout_vout     integer,
+  sent_at         timestamptz,
+  note            text
+);
+CREATE INDEX treasury_orders_status ON treasury_orders (status, created_at DESC);
+-- One payment settles one order.
+CREATE UNIQUE INDEX treasury_orders_payout ON treasury_orders (payout_txid, payout_vout) WHERE payout_txid IS NOT NULL;
+`,
+  },
 ];

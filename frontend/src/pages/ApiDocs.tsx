@@ -71,6 +71,12 @@ const GROUPS: [string, [string, string, string?][]][] = [
     ['/api/v1/swap/offers/:id/answers/read', 'The answers to an offer, for its maker: send {"token": "<manage code>"}. Each "answer" opens in the maker\'s burner at #/swap/t/<answer>.', 'POST'],
     ['/api/v1/swap/offers/:id/close', 'Take an offer off the board: send {"token": "<manage code>"}.', 'POST'],
   ]],
+  ['Getting BSTY: the treasury desk', [
+    ['/api/v1/treasury/quote?from=usd:usd&amount=100', 'What an amount would buy at the desk: what SimpleSwap would deliver to the operator, times the desk\'s price. "problem" says in words why an amount would not work. 501 when the operator runs no desk ("treasury" in /api/v1/site says whether it does, and at what price).'],
+    ['/api/v1/treasury/orders', 'Open an order: send {"from", "amount", "address": "<your BSTY address>", "refundAddress"}. Starts the payment at SimpleSwap with the operator\'s own address as its destination and answers with where to pay. You pay first; the operator sends the BSTY afterwards.', 'POST'],
+    ['/api/v1/treasury/orders/:id', 'Where an order stands: waiting, paying, due (arrived: "owed" is what the desk owes, in boosts), sent (with the transaction), failed or cancelled. The id is long and random, and is the only way to an order.'],
+    ['/api/v1/treasury/desk/orders', 'For the operator, with the desk token as "Authorization: Bearer": every order, what is due first. Also POST .../desk/orders/:id/sent {"txid"} and .../cancel {"note"}. The explorer sends nothing itself: it finds the operator\'s payment on the chain.'],
+  ]],
   ['Getting BSTY: SimpleSwap and the exchange', [
     ['/api/v1/swap/currencies', 'Currencies SimpleSwap swaps (a third party; the explorer passes requests on and never holds coins). 501 when the operator has not set a key.'],
     ['/api/v1/swap/pairs?from=btc:btc&fixed=false', 'What a currency can be swapped to, as ticker:network.'],

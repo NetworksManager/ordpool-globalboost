@@ -27,6 +27,7 @@ import { PrivacyPage } from './pages/Privacy';
 const InscribePage = lazy(() => import('./pages/Inscribe').then((m) => ({ default: m.InscribePage })));
 // The swap page is a page of its own with its own forms; the dashboard only needs the small card.
 const SwapPage = lazy(() => import('./pages/Swap').then((m) => ({ default: m.SwapPage })));
+const DeskPage = lazy(() => import('./pages/Desk').then((m) => ({ default: m.DeskPage })));
 const swapPage = <Suspense fallback={<Card><Loading lines={6} /></Card>}><SwapPage /></Suspense>;
 
 /** /search?q=... deep links (also used by browsers' "search this site"). */
@@ -77,6 +78,7 @@ const router = createBrowserRouter(
         { path: '/market/listing/:id', element: <ListingPage /> },
         { path: '/swap', element: swapPage },
         { path: '/get-bsty', element: swapPage },
+        { path: '/desk', element: <Suspense fallback={<Card><Loading lines={6} /></Card>}><DeskPage /></Suspense> },
         { path: '/privacy', element: <PrivacyPage /> },
         { path: '/inscription/:id', element: <InscriptionPage /> },
         // ord says "sat"; GlobalBoost says "boost". Old /sat links keep working.

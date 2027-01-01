@@ -7,8 +7,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from './api';
 import { DEFAULT_BURNER_URL, burnerLinks, type BurnerLinks } from './burner';
+import type { DeskInfo } from './treasury';
 
-export type Trust = 'trustless' | 'third-party' | 'exchange';
+export type Trust = 'trustless' | 'third-party' | 'exchange' | 'desk';
 
 export interface SiteInfo {
   name: string;
@@ -18,6 +19,8 @@ export interface SiteInfo {
   swap: {
     board: { enabled: boolean; trust: Trust };
     simpleswap: { enabled: boolean; fiat: boolean; trust: Trust };
+    /** The treasury desk: the operator sells BSTY from its own stock. Off unless the operator set it up. */
+    treasury: DeskInfo;
     biconomy: { enabled: boolean; symbol: string; tradeUrl: string | null; trust: Trust };
   };
   privacy: { accessLog: boolean | null; swapForwardsAddress: boolean; onionUrl: string | null };
@@ -31,6 +34,7 @@ export const DEFAULT_SITE: SiteInfo = {
   swap: {
     board: { enabled: true, trust: 'trustless' },
     simpleswap: { enabled: false, fiat: false, trust: 'third-party' },
+    treasury: { enabled: false, trust: 'desk' },
     biconomy: { enabled: true, symbol: 'BSTY_USDT', tradeUrl: null, trust: 'exchange' },
   },
   // Not known until the server says so. The privacy page only claims what it was told.
@@ -59,7 +63,8 @@ export function SiteProvider({ children }: { children: ReactNode }) {
     return () => ctl.abort();
   }, []);
   const value = useMemo<SiteState>(() => {
-    const s = site ?? DEFAULT_SITE;
+    // An older server does not know the desk: it is off then.
+    const s = site ? { ...site, swap: { ...site.swap, treasury: site.swap.treasury ?? DEFAULT_SITE.swap.treasury } } : DEFAULT_SITE;
     return { site: s, loaded, burner: burnerLinks(s.burner?.url) };
   }, [site, loaded]);
   return <SiteContext.Provider value={value}>{children}</SiteContext.Provider>;

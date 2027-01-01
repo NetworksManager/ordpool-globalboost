@@ -22,7 +22,7 @@ const AMOUNT = /^\d{1,24}(\.\d{1,24})?$/;
 const STEPS = ['Deposit', 'Confirmations', 'Exchange', 'Payout', 'Done'];
 
 /** A searchable list of currencies. SimpleSwap has thousands, so the list shows what matches. */
-function CurrencyPicker({ label, list, value, onChange, allowed }: { label: string; list: SwapCurrency[]; value: string; onChange: (id: string) => void; allowed?: Set<string> | null }) {
+export function CurrencyPicker({ label, list, value, onChange, allowed }: { label: string; list: SwapCurrency[]; value: string; onChange: (id: string) => void; allowed?: Set<string> | null }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const box = useRef<HTMLDivElement>(null);

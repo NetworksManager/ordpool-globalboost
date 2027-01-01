@@ -1,13 +1,15 @@
 /**
- * Getting BSTY (/swap). Three ways, and the explorer holds a key or a coin in
- * none of them. See docs/SWAP.md for what each one asks you to trust.
+ * Getting BSTY (/swap). The explorer holds a key or a coin in none of the ways.
+ * See docs/SWAP.md for what each one asks you to trust. The treasury desk, the
+ * way for a card, has its routes in treasury.ts; the three here:
  *
  *  - Atomic swaps in GlobalBoost Burner (trustless): the explorer is a notice
  *    board for offers and for the answers to them. Everything else happens in
  *    the two wallets and on the two chains.
  *  - SimpleSwap (a third party): requests are passed on with the operator's
  *    affiliate key, which stays on the server.
- *  - Biconomy (an exchange): public market data is shown. Nothing is traded.
+ *  - Biconomy (an exchange, the optional way): public market data is shown.
+ *    Nothing is traded.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -28,10 +30,17 @@ export interface SwapDeps {
   now: () => number;
 }
 
+let shared: SimpleSwap | null = null;
+/** One SimpleSwap client for every route that uses it, so its short memory (currencies, which key made which exchange) is one. */
+export function sharedSimpleSwap(): SimpleSwap {
+  const s = config.swap.simpleswap;
+  return (shared ??= new SimpleSwap({ apiUrl: s.apiUrl, apiKey: s.apiKey, fiatApiKey: s.fiatApiKey, timeoutMs: s.timeoutMs }));
+}
+
 export function defaultSwapDeps(): SwapDeps {
   const s = config.swap;
   return {
-    simpleswap: new SimpleSwap({ apiUrl: s.simpleswap.apiUrl, apiKey: s.simpleswap.apiKey, fiatApiKey: s.simpleswap.fiatApiKey, timeoutMs: s.simpleswap.timeoutMs }),
+    simpleswap: sharedSimpleSwap(),
     biconomy: s.biconomy.enabled ? new Biconomy({ apiUrl: s.biconomy.apiUrl, symbol: s.biconomy.symbol, timeoutMs: s.biconomy.timeoutMs }) : null,
     board: s.board.enabled,
     forwardClientIp: s.simpleswap.forwardClientIp,

@@ -80,10 +80,10 @@ settings point at another Ordpool server would look the number up there.
 
 ## The inscribe page borrowed three things
 
-- **Three steps and defaults.** "Quick" asks for a photo or a few words, an
+- **Three steps and defaults.** "Simple", the form the page opens on, asks for a photo or a few words, an
   optional title and description, and the receiving address. The fee is the one
   the explorer recommends, 10,000 boosts travel with the inscription, and
-  everything else is under "All fields", unchanged.
+  everything else is under "Advanced", unchanged.
 - **Pictures made small on the device.** The burner's three sizes (Small 640 px
   and 60 kB, Standard 1200 px and 160 kB, Large 1800 px and 380 kB) with the
   explorer's own resizer. Redrawing a photo also leaves out what the camera
