@@ -4,6 +4,11 @@
 #   ordpool.globalboost.ai   -> HTTPS with an automatic Let's Encrypt certificate (ports 80 and 443)
 #   :80                      -> plain HTTP (local testing, or behind another proxy that does TLS)
 # API_UPSTREAM is where the backend listens (the "api" service in docker compose).
+# ACCESS_LOG decides whether visits are written down (internet address, page, time):
+#   discard (default)        -> no access log at all
+#   stdout                   -> to the container log (docker compose logs web)
+#   file /data/access.log    -> to a file in the caddy_data volume
+# The API reads the same setting and the privacy page says what is true. See docs/PRIVACY.md.
 
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
@@ -34,7 +39,7 @@
 	}
 
 	log {
-		output stdout
+		output {$ACCESS_LOG:discard}
 		format console
 	}
 }

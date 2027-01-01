@@ -1,4 +1,4 @@
-import Fastify, { type FastifyError } from 'fastify';
+import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
@@ -15,7 +15,25 @@ import networkRoutes from './routes/network.js';
 import searchRoutes from './routes/search.js';
 import exploreRoutes from './routes/explore.js';
 import marketRoutes from './routes/market.js';
+import swapRoutes from './routes/swap.js';
+import siteRoutes from './routes/site.js';
+import treasuryRoutes from './routes/treasury.js';
 import { registerWebsocket } from './ws.js';
+
+/** Errors as {"error": "..."} with a status that says whose fault it is. */
+export function applyErrorHandling(app: FastifyInstance): void {
+  app.setErrorHandler((err: FastifyError | HttpError | RpcError, req, reply) => {
+    if (err instanceof HttpError) return reply.status(err.statusCode).send({ error: err.message });
+    if (err instanceof RpcError) {
+      log.warn({ url: req.url, code: err.code, method: err.method }, `node RPC error: ${err.message}`);
+      return reply.status(502).send({ error: `Node error: ${err.message}` });
+    }
+    const status = (err as FastifyError).statusCode ?? 500;
+    if (status >= 500) log.error({ url: req.url, err }, 'request failed');
+    return reply.status(status).send({ error: status >= 500 ? 'Internal error' : err.message });
+  });
+  app.setNotFoundHandler((req, reply) => reply.status(404).send({ error: `No route for ${req.method} ${req.url}` }));
+}
 
 export async function buildServer(ctx: ApiContext, onBlock: (cb: () => void) => void) {
   const app = Fastify({
@@ -28,7 +46,7 @@ export async function buildServer(ctx: ApiContext, onBlock: (cb: () => void) => 
   const origins = config.api.corsOrigins.split(',').map((s) => s.trim()).filter(Boolean);
   await app.register(cors, {
     origin: origins.includes('*') ? true : origins,
-    // POST is only used by /api/v1/tx (broadcasting a signed transaction).
+    // POST: broadcasting a signed transaction, the marketplace, and the swap page.
     methods: ['GET', 'HEAD', 'OPTIONS', 'POST'],
   });
   if (config.api.rateLimitPerMinute > 0) {
@@ -46,17 +64,7 @@ export async function buildServer(ctx: ApiContext, onBlock: (cb: () => void) => 
     return payload;
   });
 
-  app.setErrorHandler((err: FastifyError | HttpError | RpcError, req, reply) => {
-    if (err instanceof HttpError) return reply.status(err.statusCode).send({ error: err.message });
-    if (err instanceof RpcError) {
-      log.warn({ url: req.url, code: err.code, method: err.method }, `node RPC error: ${err.message}`);
-      return reply.status(502).send({ error: `Node error: ${err.message}` });
-    }
-    const status = (err as FastifyError).statusCode ?? 500;
-    if (status >= 500) log.error({ url: req.url, err }, 'request failed');
-    return reply.status(status).send({ error: status >= 500 ? 'Internal error' : err.message });
-  });
-  app.setNotFoundHandler((req, reply) => reply.status(404).send({ error: `No route for ${req.method} ${req.url}` }));
+  applyErrorHandling(app);
 
   app.get('/healthz', async () => ({ ok: true }));
   app.get('/api', async () => ({ name: config.site.name, docs: `${config.site.publicUrl}/docs/api`, version: 'v1' }));
@@ -71,6 +79,9 @@ export async function buildServer(ctx: ApiContext, onBlock: (cb: () => void) => 
     await searchRoutes(scope, ctx);
     await exploreRoutes(scope, ctx);
     await marketRoutes(scope, ctx, onBlock);
+    await swapRoutes(scope);
+    await treasuryRoutes(scope);
+    await siteRoutes(scope);
     registerWebsocket(scope, ctx, onBlock);
   });
 

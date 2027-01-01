@@ -4,6 +4,7 @@ import { SearchBar } from './SearchBar';
 import { useLive } from '../lib/live';
 import { useApi } from '../lib/hooks';
 import { ECOSYSTEM, type EcoLink } from '../lib/links';
+import { useBurner } from '../lib/site';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -13,6 +14,7 @@ const NAV = [
   ['/mempool', 'Mempool'],
   ['/explore', 'Explore'],
   ['/market', 'Market'],
+  ['/swap', 'Get BSTY'],
   ['/news', 'Live news'],
   ['/inscribe', 'Inscribe'],
   ['/tokens', 'Tokens'],
@@ -103,6 +105,7 @@ function ChainBadge() {
 export function Layout() {
   const [open, setOpen] = useState(false);
   const { connected } = useLive();
+  const burner = useBurner();
   const location = useLocation();
   useEffect(() => {
     setOpen(false);
@@ -123,6 +126,9 @@ export function Layout() {
             </span>
           </Link>
           <ChainBadge />
+          <a className="header-burner" href={burner.home} target="_blank" rel="noopener" title="GlobalBoost Burner: a wallet in your browser, ready in one click. Opens in a new tab.">
+            <span aria-hidden="true">🔥</span> <span className="label">Burner wallet</span><span className="ext label" aria-hidden="true"> ↗</span>
+          </a>
           <button className="menu-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">☰</button>
           <nav className={`nav ${open ? 'open' : ''}`} aria-label="Main">
             {NAV.map(([to, label]) => (
@@ -154,6 +160,7 @@ export function Layout() {
               </Link>
               <span className="tagline">Ownership · Liberty · Privacy</span>
               <span className="small dim">Amounts are in BSTY; 1 BSTY = 100,000,000 boosts. Fee rates are in boost/vB.</span>
+              <span className="small dim">No accounts, no cookies, no keys held. <Link to="/privacy">What this explorer sees ›</Link></span>
             </div>
             {ECOSYSTEM.map((g) => (
               <nav key={g.title} className="footer-col" aria-label={g.title}>

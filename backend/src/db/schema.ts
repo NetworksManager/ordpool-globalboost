@@ -244,4 +244,75 @@ CREATE INDEX market_listings_inscription ON market_listings (inscription_id, cre
 CREATE INDEX market_listings_seller ON market_listings (seller, status);
 `,
   },
+  {
+    version: 4,
+    name: 'atomic swap notice board',
+    sql: `
+-- An offer is the text GlobalBoost Burner makes for an atomic swap (hash-timelock) between
+-- BSTY and BTC, LTC or DOGE. The board shows it until it expires or its maker closes it.
+-- It holds no key and no coin; amounts are in the smallest unit of each coin.
+CREATE TABLE swap_offers (
+  id           bigserial PRIMARY KEY,
+  hash         text NOT NULL UNIQUE,
+  payload      text NOT NULL,
+  give_net     text NOT NULL,
+  give_amount  bigint NOT NULL,
+  want_net     text NOT NULL,
+  want_amount  bigint NOT NULL,
+  expires_at   timestamptz NOT NULL,
+  taker_window integer NOT NULL,
+  gap          integer NOT NULL,
+  manage_hash  text NOT NULL,
+  status       text NOT NULL DEFAULT 'open',
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  closed_at    timestamptz
+);
+CREATE INDEX swap_offers_open ON swap_offers (give_net, want_net, expires_at) WHERE status = 'open';
+
+-- A taker's answer (the terms the burner makes when an offer is taken). Only the maker reads them.
+CREATE TABLE swap_answers (
+  id           bigserial PRIMARY KEY,
+  offer_id     bigint NOT NULL REFERENCES swap_offers (id) ON DELETE CASCADE,
+  payload      text NOT NULL,
+  taker_refund timestamptz NOT NULL,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (offer_id, payload)
+);
+`,
+  },
+  {
+    version: 5,
+    name: 'treasury desk orders',
+    sql: `
+-- The treasury desk sells BSTY out of the operator's own stock. An order says where the BSTY
+-- goes and which SimpleSwap exchange carries the payment to the operator's address. No key and
+-- no coin is kept here: the operator pays from a wallet of its own, and the payment is found
+-- on the chain.
+CREATE TABLE treasury_orders (
+  id              text PRIMARY KEY,
+  status          text NOT NULL DEFAULT 'waiting',
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  exchange_id     text NOT NULL UNIQUE,
+  exchange_status text NOT NULL DEFAULT 'waiting',
+  pay_from        text NOT NULL,
+  pay_amount      text NOT NULL,
+  intake          text NOT NULL,
+  intake_expected text,
+  intake_received text,
+  rate            text NOT NULL,
+  owed            bigint,
+  address         text NOT NULL,
+  due_height      integer,
+  due_at          timestamptz,
+  payout_txid     text,
+  payout_vout     integer,
+  sent_at         timestamptz,
+  note            text
+);
+CREATE INDEX treasury_orders_status ON treasury_orders (status, created_at DESC);
+-- One payment settles one order.
+CREATE UNIQUE INDEX treasury_orders_payout ON treasury_orders (payout_txid, payout_vout) WHERE payout_txid IS NOT NULL;
+`,
+  },
 ];

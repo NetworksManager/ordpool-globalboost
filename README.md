@@ -55,25 +55,45 @@ public REST and WebSocket API.
   when they enter the mempool and again when they confirm (WebSocket, with polling as a fallback). Filter by category, place,
   text and date, sort by chain order or news date, read by day or as a flat list of events, preview each page in a sandbox.
   News inscriptions are recognised by their metaprotocol, their metadata title, or a dated list of events on an HTML page.
-- **Inscribe tool** (`/inscribe`): forms for every field inscription pages show (text, HTML, JSON, images or any file, delegate,
+- **Inscribe tool** (`/inscribe`). *Simple*, the default, is a short form: take or choose a photo, or write a few words, add a title, paste an
+  address. Pictures are made small in the browser, which also leaves out what the camera wrote into them, and the fee is the
+  recommended one. *Advanced* has forms for every field inscription pages show (text, HTML, JSON, images or any file, delegate,
   event-style metadata like the news inscriptions, simple fields, collection traits or raw JSON, metaprotocol, parent), a live
-  preview, the metadata's CBOR size, the fee in boosts, and warnings for ord-globalboost curses. Finish in the GlobalBoost
-  Wallet (fields to copy, content and draft to download), or directly in the browser: a one-time Taproot key that never
-  leaves the page, a recovery file to download before paying, a commit address watched for the payment, and a reveal signed
-  and broadcast from the page (or a key-path sweep back). It writes inscriptions only: on-chain messages are reserved for the news flow.
-  “Inscribe similar” on any inscription page opens it prefilled.
+  preview, the metadata's CBOR size, the fee in boosts, and warnings for ord-globalboost curses. Finish directly in the browser
+  (a one-time Taproot key that never leaves the page, a recovery file to download before paying, a commit address watched for
+  the payment and payable from the burner with one button, and a reveal signed and broadcast from the page, or a key-path sweep
+  back), in GlobalBoost Burner, or in the GlobalBoost Wallet (fields to copy, content and draft to download). It writes
+  inscriptions only: on-chain messages are reserved for the news flow. “Inscribe similar” on any inscription page opens it prefilled.
 - **Marketplace** (`/market`): sell and buy inscriptions wallet to wallet. A seller signs an offer in their own wallet, a
   buyer completes it and pays the seller in the same transaction, and the explorer checks every offer against the chain. It
-  never holds keys or coins. See [docs/MARKETPLACE.md](docs/MARKETPLACE.md).
+  never holds keys or coins. Every listing has a **Buy in Burner** button and every inscription opens in the burner to be
+  sold, so neither side needs a console; the console steps are still there. See [docs/MARKETPLACE.md](docs/MARKETPLACE.md).
 - **Media tools for inscribing**: an image resizer in the inscribe page (in the browser, from the BSTY Paper Wallet), and a
   video resizer built on HandBrake CLI that runs on your own computer
   ([tools/video-resizer](tools/video-resizer/README.md)).
-- **Ecosystem links** in the header menu, the footer of every page and `/ecosystem`: globalboost.ai, globalboo.st, the wallet and
-  its downloads, the paper wallet, Boostr, GlobalBoost Studio, ordinals.globalboost.info, the classic explorer and inscriber,
-  developer docs and the Bitbucket repositories.
+- **Ecosystem links** in the header menu, the dashboard, the footer of every page and `/ecosystem`: globalboost.ai, globalboo.st,
+  GlobalBoost Burner, the GlobalBoost Wallet (with its node, miner and Tor) and its downloads, bsty-miner, the paper wallet,
+  Boostr, GlobalBoost Studio, ordinals.globalboost.info, the classic explorer and inscriber, developer docs and the source
+  repositories.
 - Safe content viewer: content is served with `nosniff` and a sandboxing Content Security Policy, HTML runs only in
   `<iframe sandbox="allow-scripts">`, SVG only as an image, and text through a script-free preview page.
 - ord-compatible recursive endpoints (`/r/blockheight`, `/r/blockhash`, `/r/inscription/:id`, `/r/children/:id`, ...), so recursive inscriptions work.
+
+**A wallet in one click, and a way to BSTY**
+- **GlobalBoost Burner** ([burner.globalboost.ai](https://burner.globalboost.ai)) is the explorer's wallet: a key made in the
+  browser, nothing to install. "Create a burner wallet" is in the header and on the dashboard, and the market, inscription,
+  inscribe and swap pages open the burner on the right screen with the listing, the inscription, or the address and amount
+  filled in. The hand-offs are links into a separate tab; no key and no coin passes through the explorer.
+  See [docs/BURNER.md](docs/BURNER.md).
+- **Get BSTY** (`/swap`), from a card or any coin, each way labelled with whom it asks you to trust:
+  the **treasury desk** (off until the operator sets it up), where the operator sells BSTY from its own stock to people who pay
+  with a card or a coin, fills their burner wallet, and says plainly that the buyer pays first;
+  **trustless** atomic swaps between BSTY and BTC, LTC or DOGE in the burner, with the explorer as the notice board for offers;
+  **third party** swaps of any other coin (and card or bank payments) through SimpleSwap, behind the operator's affiliate keys.
+  The BSTY/USDT market of the **exchange** Biconomy is there as an optional way, folded away at the end. A finder puts the ways
+  in order for what you have. The operator's side of the desk is `/desk`. See [docs/SWAP.md](docs/SWAP.md).
+- **Privacy** (`/privacy`): what the explorer sees and keeps, said in plain words from what the server reports about this
+  installation. No access log unless the operator turns one on. See [docs/PRIVACY.md](docs/PRIVACY.md).
 
 **Tokens (detection)**
 - BRC-20 style deploy, mint and transfer inscriptions are recognized and listed per ticker.
@@ -100,10 +120,14 @@ public REST and WebSocket API.
  │  indexer: blocks → PostgreSQL (txs, outputs, balances, inscriptions, runestones)      │
  │  mempool monitor: projected blocks, fees, unconfirmed activity                        │
  │  API: /api/v1/* REST, /api/v1/ws WebSocket, /content, /preview, /r/* recursion        │
- └───────────────────────────────────────────────────────────────────────────────────────┘
+ │  swap: the board in PostgreSQL; requests passed on to SimpleSwap and Biconomy ────────┼──▶ api.simpleswap.io
+ └───────────────────────────────────────────────────────────────────────────────────────┘    api.biconomy.com
         ▲
         │  reverse proxy
  web (Caddy): serves the React front end and gets HTTPS certificates automatically
+        ▲
+        │  links that open in a new tab (nothing else)
+ GlobalBoost Burner (burner.globalboost.ai): the wallet, in the visitor's browser
 ```
 
 | Folder | What it is |
@@ -112,8 +136,9 @@ public REST and WebSocket API.
 | `frontend/` | Web interface (React, Vite), dark navy and red GlobalBoost theme |
 | `deploy/` | Caddyfile, example `globalboost.conf`, optional node image |
 | `scripts/regtest/` | Tools that create test inscriptions on a regtest node and verify the index |
+| `scripts/dev/` | Stand-ins for SimpleSwap and Biconomy, for working on `/swap` without keys |
 | `tools/video-resizer/` | Shrinks videos for inscribing with HandBrake CLI (needs `HandBrakeCLI`, no npm packages) |
-| `docs/` | Marketplace design, mirroring guide, roadmap |
+| `docs/` | Marketplace design, the burner hand-offs, getting BSTY, privacy, mirroring guide, roadmap |
 | `.github/workflows/` | Tests and builds on GitHub Actions, container images, the mirror to Bitbucket and GitLab, optional GitHub Pages |
 | `bitbucket-pipelines.yml` | The same tests on the Bitbucket copy, and its deploy step |
 
@@ -292,6 +317,31 @@ All settings are environment variables (see [`.env.example`](.env.example) for e
 | `SAT_TRACE_MAX_HOPS` | `25000` | Limit for computing a sat number on demand |
 | `MEMPOOL_POLL_MS` | `3000` | Mempool refresh interval |
 | `ORD_JUBILEE_HEIGHT` | per network | Height from which ord's curses no longer make numbers negative (mainnet 824,544) |
+| `MARKET_ENABLED` | `true` | The marketplace API |
+| `BURNER_URL` | `https://burner.globalboost.ai/` | The burner wallet the buttons open ([docs/BURNER.md](docs/BURNER.md)) |
+| `SIMPLESWAP_API_KEY` | | Affiliate key from partners.simpleswap.io. Empty: SimpleSwap is off on `/swap`. Stays on the server |
+| `SIMPLESWAP_FIAT_API_KEY` | | Key for card and bank exchanges: type Fiat or All types (optional) |
+| `SIMPLESWAP_FORWARD_CLIENT_IP` | `false` | Tell SimpleSwap the visitor's internet address |
+| `TREASURY_ENABLED` | `false` | The treasury desk on `/swap` and `/desk`: selling BSTY from your own wallet. Opens only with the next three set. Read [docs/SWAP.md](docs/SWAP.md) first |
+| `TREASURY_INTAKE_ADDRESS` / `TREASURY_RATE` / `TREASURY_ADMIN_TOKEN` | | Your receiving address for the intake coin, BSTY given per intake coin, and the token that opens `/desk` (24 characters or more) |
+| `TREASURY_INTAKE` / `TREASURY_MIN` / `TREASURY_MAX` / `TREASURY_PAYOUT_HOURS` / `TREASURY_CONTACT` / `TREASURY_NAME` | `ltc:ltc` / / / `24` / / `GlobalBoost` | The coin the desk is paid in, order limits in that coin, the promise and contact shown to buyers, who runs it |
+| `TREASURY_OPEN` / `TREASURY_CARD` | `true` / `true` | `false` stops new orders for now / takes coins only |
+| `BICONOMY_ENABLED` / `BICONOMY_SYMBOL` / `BICONOMY_TRADE_URL` | `true` / `BSTY_USDT` / Biconomy's page | The optional exchange part of `/swap`. Public prices only, no key |
+| `SWAP_BOARD_ENABLED` / `SWAP_BOARD_MAX_OPEN` | `true` / `500` | The atomic swap notice board |
+| `ACCESS_LOG` | `discard` | Whether the web server logs visits: `discard`, `stdout` or `file /data/access.log` ([docs/PRIVACY.md](docs/PRIVACY.md)) |
+| `ONION_URL` | | The explorer's onion address, if you run one |
+
+### Keys and outside services
+
+| Service | What for | Key | Where it is used |
+| --- | --- | --- | --- |
+| Your GlobalBoost Core node | The chain | RPC user and password, or the cookie file | Backend only |
+| [SimpleSwap](https://simpleswap.io) API v3 | Swapping any coin to LTC, BTC, DOGE or USDT on `/swap` | `SIMPLESWAP_API_KEY` (and `SIMPLESWAP_FIAT_API_KEY` for card and bank), made by the site owner at [partners.simpleswap.io](https://partners.simpleswap.io) under **API** | Backend only. Optional |
+| [Biconomy](https://www.biconomy.com) public market data | The BSTY/USDT price and order book on `/swap` | None | Backend only. Optional |
+| [GlobalBoost Burner](https://burner.globalboost.ai) | The wallet the pages open | None | Links in the browser |
+
+The explorer works without any of the optional ones: the part of `/swap` that needs a missing key says that it is not set up.
+The server has to be able to reach `api.simpleswap.io` and `api.biconomy.com` over HTTPS for those two parts.
 
 Front-end build variables (only needed when the UI is hosted apart from the API):
 `VITE_API_BASE`, `VITE_CONTENT_BASE`, `VITE_BASE_PATH`.
@@ -335,13 +385,24 @@ DATABASE_URL=postgres://localhost/ordpool ORD_JUBILEE_HEIGHT=100000 npm run dev
 cd frontend && npm install && npm run dev
 ```
 
+To work on `/swap` without an API key, run the stand-in for SimpleSwap and Biconomy and point the backend at it
+(made-up currencies and prices; exchanges move from waiting to finished by themselves):
+
+```bash
+node scripts/dev/swap-standin.mjs   # http://127.0.0.1:3900
+# add to the backend command in step 4:
+#   SIMPLESWAP_API_URL=http://127.0.0.1:3900 SIMPLESWAP_API_KEY=standin-key \
+#   SIMPLESWAP_FIAT_API_KEY=standin-fiat-key BICONOMY_API_URL=http://127.0.0.1:3900
+```
+
 Tests:
 
 ```bash
-cd backend && npm test              # parsers, CBOR metadata, news detection, ord curses and charms, teleburn, on-chain messages
-cd frontend && npm test             # image resizer plan and size budget, video command
+cd backend && npm test              # parsers, CBOR metadata, news detection, ord curses and charms, teleburn, on-chain messages,
+                                    # the swap board against offers made by the burner, SimpleSwap and Biconomy against stand-ins
+cd frontend && npm test             # image resizer plan and size budget, video command, burner links, swap helpers
 cd tools/video-resizer && npm test  # HandBrake settings, bitrate and picture-size plan (no HandBrake needed)
-# Marketplace API against a real PostgreSQL (the database is wiped):
+# Marketplace and swap board API against a real PostgreSQL (the database is wiped):
 cd backend && TEST_DATABASE_URL=postgres://ordpool:ordpool@127.0.0.1:5432/ordpool_test npm test
 python3 scripts/regtest/verify.py   # replays the chain with full sat ranges and checks every inscription
 ```
@@ -376,11 +437,23 @@ The explorer follows ord where GlobalBoost allows it:
   themselves (verified against the indexed output and the owner's signature before they are stored), delisting with a
   per-listing code (only its hash is kept), and `POST /api/v1/market/broadcast`, which relays a signed transaction like
   `/tx` does. What buyers and sellers still have to trust is in [docs/MARKETPLACE.md](docs/MARKETPLACE.md).
+- Getting BSTY (`/swap`) adds no key and no coin to the server. The swap board stores offer and answer texts from the burner
+  (public keys and amounts, verified before they are stored) and hashes of manage codes. The SimpleSwap affiliate key is read
+  from the environment, sent only to SimpleSwap in a header, and never part of a response or a log line; what people type is
+  checked before it is passed on, and creating an exchange is rate limited. Biconomy is only asked for public prices. The
+  treasury desk, when the operator runs one, adds orders (an address, amounts, an exchange id) and a token that opens the desk
+  page: still no key and no coin, because the operator pays out from a wallet of its own and the explorer finds the payment on
+  the chain. What
+  each way asks visitors to trust is in [docs/SWAP.md](docs/SWAP.md).
+- GlobalBoost Burner is opened by link in a tab of its own. The explorer cannot read its storage, and a link is only built
+  from values that are what they should be (an inscription id, a listing number, an address).
+- The web server keeps no access log unless `ACCESS_LOG` is set ([docs/PRIVACY.md](docs/PRIVACY.md)).
 - The image resizer runs in the browser and the video resizer on the user's computer. Neither sends media to the server.
 - Inscription content is untrusted. It is served with `X-Content-Type-Options: nosniff` and
   `Content-Security-Policy: ... sandbox allow-scripts`, so HTML or SVG opened directly runs in an opaque origin. The interface
   embeds HTML only in sandboxed iframes without same-origin access.
-- The site itself is served with a strict Content Security Policy and `frame-ancestors 'self'`.
+- The site itself is served with a strict Content Security Policy and `frame-ancestors 'self'`. Pages can only contact this
+  server, which is why SimpleSwap and Biconomy are reached through the backend.
 - `/api` is rate limited per IP; put the site behind Cloudflare if you expect heavy traffic.
 
 ## License

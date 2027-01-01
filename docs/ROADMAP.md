@@ -1,8 +1,22 @@
 # Roadmap
 
-Where each requested improvement stands after 1.2.0. "Done" means it is in the
+Where each requested improvement stands after 1.3.0. "Done" means it is in the
 code and tested as described; "Partly" names what exists and what is missing;
 "Planned" is ordered by impact within each section.
+
+## In 1.3.0
+
+| Item | State |
+| --- | --- |
+| Burner wallet hand-offs: create a wallet, buy, sell, inscribe, pay, swap | Done, by links into GlobalBoost Burner (`docs/BURNER.md`). Checked against the burner's source; needs one real purchase, sale and inscription clicked through from the explorer's buttons. |
+| `/swap`: from any coin to BSTY, with the trust each way asks for on its label | Done (`docs/SWAP.md`). |
+| Atomic swap board for BSTY against BTC, LTC and DOGE | Done: offers and answers made in the burner meet here. The burner calls its swaps a preview until one has been made on live chains. |
+| SimpleSwap for the first leg (any coin, and card or bank with the fiat key) | Done behind the operator's key, tested against a stand-in. **Needs `SIMPLESWAP_API_KEY` and one small real exchange.** |
+| The treasury desk: a card or any coin for BSTY from the operator's own stock | Built, off by default (`docs/SWAP.md`, section 1). Orders, payment tracking, the payout found on the chain, a desk page for the operator. No key on the server; the operator pays out by hand. **Needs the `TREASURY_` settings, a decision on the legal side, and one small real order.** |
+| BSTY/USDT on Biconomy: price, order book, guided steps | Done with public data, as the optional way at the end of the page. The explorer does not trade. |
+| Simple inscribe: a photo or a few words, an optional title, one button, made small on the device | Done, and the default. Every other field is under Advanced, unchanged. |
+| No access log by default, a privacy page that says what is true | Done (`docs/PRIVACY.md`). An onion service is documented, not built. |
+| Links to the burner, the desktop wallet and bsty-miner | Done: header, dashboard, footer, `/ecosystem`. |
 
 ## In 1.2.0
 
@@ -68,15 +82,17 @@ code and tested as described; "Partly" names what exists and what is missing;
 | --- | --- | --- |
 | Redundant back ends | Planned | Accept several `BSTY_RPC_URL` values and fail over; the API already runs separately from the indexer (`ROLE=api`), so a second API container is a configuration change. |
 | Self-hosting docs | Done: README covers Docker, the node, configuration and updates. | Link the mempool fork and ord-globalboost setups side by side. |
-| Wallet integration | Partly: stable URLs for every object; the inscribe tool hands off to the wallet. | QR codes on address and inscription pages; `globalboost:` deep links for "sign this PSBT" (this also replaces the paste step in the marketplace); a documented "view on Ordpool" URL scheme for the wallet. |
+| Wallet integration | Mostly done in 1.3.0: the burner is opened by link for buying, selling, inscribing, paying and swapping; the GlobalBoost Wallet buys and sells from its own screens. | What the burner does not take by link yet (`docs/BURNER.md`): a mint with its words filled in, a swap offer with its coins filled in, answers posted to the board by the burner itself. QR codes on address and inscription pages. |
 | Feedback and contributions | Planned | Issue templates and a short CONTRIBUTING.md on GitHub once the repository is public there. |
 
 ## Suggested order
 
 1. The two mirror tokens, so the copies follow GitHub.
-2. A real marketplace sale on regtest, then mainnet.
-3. Wallet deep links for signing (removes the console step for sellers and buyers).
-4. OpenAPI from route schemas.
-5. Collection pages with floor and volume.
-6. Daily rollups and the remaining charts.
-7. Content-hash and full-text search.
+2. A real marketplace sale on mainnet from the explorer's buttons: list in the burner, **Buy in Burner** with a second one.
+3. `SIMPLESWAP_API_KEY`, then one small real exchange from `/swap`.
+4. One small atomic swap between two burners through the board (BSTY for LTC).
+5. In the burner: post and fetch swap answers itself, and read coins from a `#/swap/new` link (`docs/BURNER.md`).
+6. OpenAPI from route schemas.
+7. Collection pages with floor and volume.
+8. Daily rollups and the remaining charts.
+9. Content-hash and full-text search.

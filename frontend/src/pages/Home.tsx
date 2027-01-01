@@ -8,10 +8,17 @@ import { useLive } from '../lib/live';
 import { useApi, useTitle } from '../lib/hooks';
 import type { InscriptionCard, NewsItem, MessageItem, Paged } from '../lib/api';
 import { Numbers } from '../components/News';
+import { BurnerStrip } from '../components/Burner';
+import { GetBstyCard } from '../components/BstyMarket';
+import { ECO } from '../lib/links';
+import { useSite } from '../lib/site';
 import { bsty, bytes, compact, difficulty, duration, hashrate, num, vbytes } from '../lib/format';
 import type { Stats } from './Stats';
 
 export function Home() {
+  const { site } = useSite();
+  // A card only where one can be used: at the treasury desk, or through SimpleSwap's card partner.
+  const card = (site.swap.treasury.enabled && site.swap.treasury.open && site.swap.treasury.card) || site.swap.simpleswap.fiat;
   useTitle(null);
   const { blocks, mempool, recent, blockTick } = useLive();
   const stats = useApi<Stats>('/stats', [blockTick]);
@@ -44,11 +51,16 @@ export function Home() {
         </Card>
       </section>
 
+      <BurnerStrip />
+
       <div className="quick-links">
+        <Link to="/swap" className="quick"><span className="q-icon">💱</span><span><b>Get BSTY</b><span className="dim small">{card ? 'With a card or any coin' : 'From any coin'}</span></span></Link>
+        <Link to="/inscribe" className="quick"><span className="q-icon">✍</span><span><b>Inscribe</b><span className="dim small">A photo or a few words, or every field</span></span></Link>
+        <Link to="/market" className="quick"><span className="q-icon">🛒</span><span><b>Market</b><span className="dim small">Buy and sell, wallet to wallet</span></span></Link>
         <Link to="/news" className="quick"><span className="q-icon">📰</span><span><b>Live news</b><span className="dim small">On-chain headlines as they are broadcast</span></span></Link>
         <Link to="/explore" className="quick"><span className="q-icon">🔎</span><span><b>Explore</b><span className="dim small">Filter by category, place, metaprotocol, date</span></span></Link>
-        <Link to="/inscribe" className="quick"><span className="q-icon">✍</span><span><b>Inscribe</b><span className="dim small">Text, HTML, images, JSON metadata</span></span></Link>
-        <a href="https://globalboost.ai/#wallet" target="_blank" rel="noopener" className="quick"><span className="q-icon">💼</span><span><b>GlobalBoost Wallet ↗</b><span className="dim small">Node, miner and Ordinals on your desktop</span></span></a>
+        <a href={ECO.wallet} target="_blank" rel="noopener" className="quick"><span className="q-icon">💼</span><span><b>GlobalBoost Wallet ↗</b><span className="dim small">Node, miner, Tor and Ordinals on your desktop</span></span></a>
+        <a href={ECO.miner} target="_blank" rel="noopener" className="quick"><span className="q-icon">⛏</span><span><b>bsty-miner ↗</b><span className="dim small">The optimized yescrypt miner</span></span></a>
         <a href="https://paperwallet.globalboost.ai" target="_blank" rel="noopener" className="quick"><span className="q-icon">🧾</span><span><b>Paper Wallet ↗</b><span className="dim small">Make an offline BSTY wallet</span></span></a>
       </div>
 
@@ -101,6 +113,8 @@ export function Home() {
         <Stat label="Transactions (24 h)" value={num(s?.last24h?.txs)} sub={s?.last24h ? `fees ${bsty(s.last24h.fees)} BSTY` : null} />
         <Stat label="Taproot" value={s?.taprootActive === null || s?.taprootActive === undefined ? '–' : s.taprootActive ? 'Active' : 'Not active'} sub={s?.taprootActive === false ? 'inscriptions need Taproot' : 'enables inscriptions'} />
       </div>
+
+      <GetBstyCard />
 
       <div className="grid grid-2">
         <Card title="Latest inscriptions" more={<Link to="/inscriptions">View all ›</Link>}>

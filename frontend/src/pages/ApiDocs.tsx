@@ -63,6 +63,31 @@ const GROUPS: [string, [string, string, string?][]][] = [
     ['/api/v1/market/listings/:id/buy', 'The purchase transaction for the buyer to sign: send {"payFrom", "receive", "feeRate"}; returns the PSBT and the cost breakdown.', 'POST'],
     ['/api/v1/market/broadcast', 'Broadcast a signed purchase: send {"signed": "<PSBT or raw transaction>"}; returns {"txid"}.', 'POST'],
   ]],
+  ['Getting BSTY: atomic swap board', [
+    ['/api/v1/swap/offers?give=&want=&sort=rate&page=0&limit=24', 'Open atomic swap offers made in GlobalBoost Burner, between BSTY and BTC, LTC or DOGE. give and want are the maker\'s side: give=bsty lists people who sell BSTY. Amounts are in the smallest unit of each coin. "offer" is the text the burner opens at #/swap/o/<offer>. sort: rate (best for a taker first), newest or amount.'],
+    ['/api/v1/swap/offers/:id', 'One offer, with "open" and the number of answers.'],
+    ['/api/v1/swap/offers', 'Put an offer on the board: send {"offer": "<offer link or text from the burner>"}; returns the offer and a manage code. The board holds no key and no coin.', 'POST'],
+    ['/api/v1/swap/offers/:id/answers', 'A taker\'s answer: send {"answer": "<answer link or text from the burner>"}. It is checked against the offer and shown to the maker only.', 'POST'],
+    ['/api/v1/swap/offers/:id/answers/read', 'The answers to an offer, for its maker: send {"token": "<manage code>"}. Each "answer" opens in the maker\'s burner at #/swap/t/<answer>.', 'POST'],
+    ['/api/v1/swap/offers/:id/close', 'Take an offer off the board: send {"token": "<manage code>"}.', 'POST'],
+  ]],
+  ['Getting BSTY: the treasury desk', [
+    ['/api/v1/treasury/quote?from=usd:usd&amount=100', 'What an amount would buy at the desk: what SimpleSwap would deliver to the operator, times the desk\'s price. "problem" says in words why an amount would not work. 501 when the operator runs no desk ("treasury" in /api/v1/site says whether it does, and at what price).'],
+    ['/api/v1/treasury/orders', 'Open an order: send {"from", "amount", "address": "<your BSTY address>", "refundAddress"}. Starts the payment at SimpleSwap with the operator\'s own address as its destination and answers with where to pay. You pay first; the operator sends the BSTY afterwards.', 'POST'],
+    ['/api/v1/treasury/orders/:id', 'Where an order stands: waiting, paying, due (arrived: "owed" is what the desk owes, in boosts), sent (with the transaction), failed or cancelled. The id is long and random, and is the only way to an order.'],
+    ['/api/v1/treasury/desk/orders', 'For the operator, with the desk token as "Authorization: Bearer": every order, what is due first. Also POST .../desk/orders/:id/sent {"txid"} and .../cancel {"note"}. The explorer sends nothing itself: it finds the operator\'s payment on the chain.'],
+  ]],
+  ['Getting BSTY: SimpleSwap and the exchange', [
+    ['/api/v1/swap/currencies', 'Currencies SimpleSwap swaps (a third party; the explorer passes requests on and never holds coins). 501 when the operator has not set a key.'],
+    ['/api/v1/swap/pairs?from=btc:btc&fixed=false', 'What a currency can be swapped to, as ticker:network.'],
+    ['/api/v1/swap/estimate?from=btc:btc&to=usdt:eth&amount=0.01&fixed=false', 'The estimated amount that arrives, with the smallest and largest amount the pair takes.'],
+    ['/api/v1/swap/exchanges', 'Start an exchange at SimpleSwap: send {"from", "to", "amount", "addressTo", "extraIdTo", "refundAddress", "fixed"}; returns the exchange with the deposit address to send the coins to.', 'POST'],
+    ['/api/v1/swap/exchanges/:id', 'Where an exchange stands: waiting, confirming, exchanging, sending, finished, failed, refunded or expired.'],
+    ['/api/v1/swap/bsty-market?spend=25', 'BSTY/USDT on Biconomy from its public market data: last price, best bid and ask, a day\'s volume, the order book, and what "spend" USDT would buy (or "sell" BSTY would bring) against the book before fees. No order is placed.'],
+  ]],
+  ['This installation', [
+    ['/api/v1/site', 'What is switched on here: the burner wallet\'s address, the market, the ways of getting BSTY with whom each asks you to trust, and the privacy settings (access log, onion address).'],
+  ]],
   ['Broadcasting', [
     ['/api/v1/tx', 'Broadcast a signed transaction: send {"hex": "..."}; returns {"txid": "..."}. Rate limited.', 'POST'],
   ]],
@@ -86,7 +111,7 @@ export function ApiDocs() {
       <div className="page-head"><div className="title"><span className="eyebrow">Developers</span><h1>REST API</h1></div></div>
       <Card>
         <p style={{ marginTop: 0 }}>
-          All endpoints are public and return JSON; all but broadcasting are read-only. Amounts are in boosts (1 BSTY = 100,000,000 boosts) and fee rates in boost/vB; times are Unix seconds.
+          All endpoints are public and return JSON. Writes are few: broadcasting a signed transaction, the marketplace, and the swap page. None of them takes a key. Amounts are in boosts (1 BSTY = 100,000,000 boosts) and fee rates in boost/vB; times are Unix seconds.
           Field names that come from ord keep ord&apos;s spelling for compatibility with the GlobalBoost Wallet and ord tools: <code>sat</code> is the boost number, <code>satInfo</code> its details, <code>satpoint</code> the boost point, <code>firstSat</code> a block&apos;s first boost.
           Live updates are pushed over a WebSocket at <code>/api/v1/ws</code> (messages of type <code>blocks</code>, <code>mempool</code> and <code>feed</code>, the last when a news inscription or on-chain message enters the mempool).
         </p>

@@ -1,6 +1,9 @@
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ImageResizer, VideoPrep } from '../components/MediaPrep';
-import { isImageType } from '../lib/imageResize';
+import { DEFAULT_OPTIONS, isImageType, resizeImage, supportedFormats } from '../lib/imageResize';
+import { BurnerLink } from '../components/Burner';
+import { useBurner } from '../lib/site';
+import { linkOrNull } from '../lib/burner';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Card, Copy, ErrorBox, Badge, Boosts, Amount } from '../components/ui';
 import { useApi, useTitle } from '../lib/hooks';
@@ -14,7 +17,10 @@ import {
 } from '../lib/inscribe';
 
 type ContentMode = 'text' | 'html' | 'json' | 'file' | 'delegate';
-type MetaMode = 'none' | 'events' | 'fields' | 'collection' | 'json';
+type MetaMode = 'none' | 'quick' | 'events' | 'fields' | 'collection' | 'json';
+/** Simple ('quick'): a photo or a few words, made small and inscribed with one button. Advanced ('full'): every field an inscription can have. */
+type Mode = 'quick' | 'full';
+type Picked = { name: string; type: string; bytes: Uint8Array; url: string };
 
 interface EventRow { title: string; category: string; location: string; summary: string }
 interface Trait { trait: string; value: string }
@@ -83,15 +89,20 @@ export function InscribePage() {
   const chain = status.data?.chain ?? null;
   const net = chain ? NETWORKS[chain] ?? null : null;
 
+  // A link with a template or an inscription to copy opens every field. Otherwise the short form comes first.
+  const [mode, setMode] = useState<Mode>(params.get('template') || params.get('from') || ['full', 'advanced'].includes(params.get('mode') ?? '') ? 'full' : 'quick');
+  const [qTitle, setQTitle] = useState('');
+  const [qDesc, setQDesc] = useState('');
+
   // ---- Content ----
   const [contentMode, setContentMode] = useState<ContentMode>('text');
   const [text, setText] = useState('');
-  const [file, setFile] = useState<{ name: string; type: string; bytes: Uint8Array; url: string } | null>(null);
+  const [file, setFile] = useState<Picked | null>(null);
   const [contentType, setContentType] = useState(CONTENT_TYPES.text);
   const [autoHtml, setAutoHtml] = useState(false);
 
   // ---- Metadata ----
-  const [metaMode, setMetaMode] = useState<MetaMode>('none');
+  const [metaMode, setMetaMode] = useState<MetaMode>(mode === 'quick' ? 'quick' : 'none');
   const [evTitle, setEvTitle] = useState("Today's Major Events");
   const [evDate, setEvDate] = useState(todayIso());
   const [evTz, setEvTz] = useState('UTC');
@@ -119,7 +130,7 @@ export function InscribePage() {
   const [change, setChange] = useState('');
   const [postage, setPostage] = useState(String(DEFAULT_POSTAGE));
   const [feeRate, setFeeRate] = useState('');
-  const [finish, setFinish] = useState<'wallet' | 'direct'>('wallet');
+  const [finish, setFinish] = useState<'wallet' | 'direct' | 'burner'>(mode === 'quick' ? 'direct' : 'wallet');
   const [prefillNote, setPrefillNote] = useState<string | null>(null);
 
   // ---- Templates: ?template=news, ?from=<inscription id> ----
@@ -130,6 +141,8 @@ export function InscribePage() {
     const from = params.get('from');
     if (template === 'news') {
       prefilled.current = true;
+      setMode('full');
+      setFinish('wallet');
       setMetaMode('events');
       setContentMode('html');
       setContentType(CONTENT_TYPES.html);
@@ -137,6 +150,9 @@ export function InscribePage() {
       setMpAuto(true);
     } else if (from) {
       prefilled.current = true;
+      setMode('full');
+      setFinish('wallet');
+      setMetaMode('none');
       void (async () => {
         try {
           const d = await api<{ id: string; number: number; contentType: string | null; kind: string; contentLength: number; metaprotocol: string | null; metadata: unknown; isNews?: boolean; delegate: string | null }>(`/inscription/${encodeURIComponent(from)}`);
@@ -194,6 +210,11 @@ export function InscribePage() {
     const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v !== undefined && !(Array.isArray(v) && v.length === 0)));
     switch (metaMode) {
       case 'none': return { value: null, error: null };
+      case 'quick': {
+        // The two names Ordpool and the wallets' galleries look for.
+        const v = clean({ title: qTitle.trim(), description: qDesc.trim() });
+        return { value: Object.keys(v).length ? v : null, error: null };
+      }
       case 'events': return {
         value: clean({
           date: evDate, events: events.filter((e) => e.title || e.summary || e.category || e.location).map((e) => clean({ category: e.category.trim(), location: e.location.trim(), summary: e.summary.trim(), title: e.title.trim() })),
@@ -220,7 +241,35 @@ export function InscribePage() {
           return { value: null, error: `Not valid JSON: ${(e as Error).message}` };
         }
     }
-  }, [metaMode, evDate, events, evNotes, evTz, evTitle, fTitle, fDate, fCategory, fLocation, fSummary, fNotes, fTags, cName, cDesc, cCollection, traits, jsonText]);
+  }, [metaMode, qTitle, qDesc, evDate, events, evNotes, evTz, evTitle, fTitle, fDate, fCategory, fLocation, fSummary, fNotes, fTags, cName, cDesc, cCollection, traits, jsonText]);
+
+  /** Switches between the short form and every field, carrying over what was entered. */
+  const switchMode = (next: Mode) => {
+    if (next === mode) return;
+    if (next === 'full') {
+      if (metaMode === 'quick') {
+        // Title and description stay, as the JSON they already are.
+        if (metadata.value) setJsonText(JSON.stringify(metadata.value, null, 2));
+        setMetaMode(metadata.value ? 'json' : 'none');
+      }
+    } else {
+      if (contentMode !== 'file' && contentMode !== 'text') {
+        setContentMode('text');
+        setContentType(CONTENT_TYPES.text);
+      }
+      setDelegate('');
+      setParent('');
+      setMetaMode('quick');
+      if (finish === 'wallet') setFinish('direct');
+    }
+    setMode(next);
+  };
+  const takePicked = (f: Picked) => {
+    if (file) URL.revokeObjectURL(file.url);
+    setFile(f);
+    setContentType(f.type);
+    setContentMode('file');
+  };
 
   // Auto metaprotocol and HTML for the news template.
   const mp = mpAuto && metaMode === 'events' ? newsMetaprotocol(evDate) : metaprotocol;
@@ -308,8 +357,8 @@ export function InscribePage() {
           <span className="eyebrow">Create</span>
           <h1>Inscribe</h1>
           <p className="muted small" style={{ margin: 0, maxWidth: 820 }}>
-            Fill in the same fields you see on inscription pages: content, title, date, events with categories and places, notes, traits, metaprotocol, delegate and parent.
-            Then inscribe with the GlobalBoost Wallet, or directly from this page with a one-time key that never leaves your browser. Fees are in boosts.
+            Simple puts a photo or a few words on the chain in a minute: choose it, give it a title if you like, press one button. Advanced has every field an inscription can carry: content of any kind, title, date, events with categories and places, tags, notes, traits, raw metadata, metaprotocol, delegate and parent.
+            Inscribe directly from this page with a one-time key that never leaves your browser, in the burner wallet, or with the GlobalBoost Wallet. Fees are in boosts.
           </p>
         </div>
         <div className="nav-arrows">
@@ -318,11 +367,27 @@ export function InscribePage() {
         </div>
       </div>
 
+      <div className="row">
+        <Seg label="How much to fill in" value={mode} onChange={switchMode} options={[['quick', 'Simple'], ['full', 'Advanced']]} />
+        <span className="small muted">{mode === 'quick' ? 'A photo or a few words, an optional title, one button. Pictures are made small on your device, and what the camera wrote into them is left out.' : 'Every field: content of any kind, news-style or collection metadata, tags, categories and places, metaprotocol, delegate and parent.'}</span>
+      </div>
+
       {prefillNote && <div className="notice">{prefillNote}</div>}
       {chain && !net && <div className="notice warn">This explorer is on {chain}. Inscribing directly is available on mainnet and regtest; the wallet hand-off below still works.</div>}
 
       <div className="inscribe-layout">
         <div className="inscribe-form">
+          {mode === 'quick' && (
+            <QuickInscribe
+              file={contentMode === 'file' ? file : null} text={contentMode === 'text' ? text : ''} net={net} fees={fees.data ?? null}
+              title={qTitle} description={qDesc} destination={destination} feeRate={feeRate} errors={errors} mdBytes={mdBytes}
+              onFile={takePicked}
+              onText={(t) => { setContentMode('text'); setContentType(CONTENT_TYPES.text); setText(t); }}
+              onTitle={setQTitle} onDescription={setQDesc} onDestination={setDestination} onFeeRate={setFeeRate}
+              onAllFields={() => switchMode('full')}
+            />
+          )}
+          {mode === 'full' && <>
           <Card title="1. Content">
             <Seg label="Kind of content" value={contentMode} onChange={(m) => { setContentMode(m); if (m !== 'file' && m !== 'delegate') setContentType(CONTENT_TYPES[m]); if (m === 'file' && file) setContentType(file.type); }}
               options={[['text', 'Text'], ['html', 'HTML'], ['json', 'JSON'], ['file', 'Image or file'], ['delegate', 'Delegate (no content)']]} />
@@ -475,6 +540,7 @@ export function InscribePage() {
               </Field>
             </div>
           </Card>
+          </>}
         </div>
 
         <aside className="inscribe-side">
@@ -513,21 +579,180 @@ export function InscribePage() {
             </div>
           )}
 
-          <Card title="4. Inscribe">
-            <div className="tabs" role="tablist" style={{ marginBottom: 12 }}>
-              <button role="tab" aria-selected={finish === 'wallet'} className={finish === 'wallet' ? 'active' : ''} onClick={() => setFinish('wallet')}>With GlobalBoost Wallet</button>
+          <Card title={mode === 'quick' ? 'Inscribe' : '4. Inscribe'}>
+            <div className="tabs compact" role="tablist" style={{ marginBottom: 12 }}>
               <button role="tab" aria-selected={finish === 'direct'} className={finish === 'direct' ? 'active' : ''} onClick={() => setFinish('direct')}>Directly here</button>
+              <button role="tab" aria-selected={finish === 'burner'} className={finish === 'burner' ? 'active' : ''} onClick={() => setFinish('burner')}>Burner</button>
+              <button role="tab" aria-selected={finish === 'wallet'} className={finish === 'wallet' ? 'active' : ''} onClick={() => setFinish('wallet')}>GlobalBoost Wallet</button>
             </div>
             {finish === 'wallet' ? (
               <WalletHandoff input={input} metadata={metadata.value} contentName={contentMode === 'file' && file ? file.name : `inscription.${contentMode === 'html' ? 'html' : contentMode === 'json' ? 'json' : 'txt'}`} postage={postage} feeRate={feeRate} destination={destination} draft={draft} valid={!errors.body && !errors.metadata && !errors.delegate && !errors.parent} />
+            ) : finish === 'burner' ? (
+              <BurnerHandoff />
             ) : (
-              <DirectInscribe chain={chain} input={input} valid={valid} title={metaMode === 'events' ? evTitle : metaMode === 'fields' ? fTitle : metaMode === 'collection' ? cName : null}
+              <DirectInscribe chain={chain} input={input} valid={valid} title={metaMode === 'quick' ? qTitle : metaMode === 'events' ? evTitle : metaMode === 'fields' ? fTitle : metaMode === 'collection' ? cName : null}
                 outputs={{ destination, postage: Number(postage), change: change || null }} feeRate={Number(feeRate)} errors={errors} />
             )}
           </Card>
         </aside>
       </div>
     </>
+  );
+}
+
+/** What the burner calls its picture sizes (src/core/mint/resize.ts there). The rules are this explorer's resizer. */
+const SIZES = {
+  small: { label: 'Small', maxEdge: 640, quality: 0.74, maxBytes: 60_000 },
+  standard: { label: 'Standard', maxEdge: 1200, quality: 0.82, maxBytes: 160_000 },
+  large: { label: 'Large', maxEdge: 1800, quality: 0.88, maxBytes: MAX_BODY },
+} as const;
+type SizeId = keyof typeof SIZES | 'original';
+
+/**
+ * The short form: a photo or a few words, a title if you like, and where it
+ * goes. A photo is made small in the browser (which also leaves out what the
+ * camera wrote into it), the fee is the one the explorer recommends, and
+ * everything else has a default. Every field is still there under "Advanced".
+ */
+function QuickInscribe(p: {
+  file: Picked | null; text: string; net: { bech32: string } | null; fees: RecommendedFees | null;
+  title: string; description: string; destination: string; feeRate: string; errors: Record<string, string | null>; mdBytes: number;
+  onFile: (f: Picked) => void; onText: (t: string) => void; onTitle: (t: string) => void; onDescription: (t: string) => void;
+  onDestination: (a: string) => void; onFeeRate: (r: string) => void; onAllFields: () => void;
+}) {
+  const burner = useBurner();
+  const [original, setOriginal] = useState<File | null>(null);
+  const [size, setSize] = useState<SizeId>('standard');
+  const [note, setNote] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [speed, setSpeed] = useState('Normal');
+  const picker = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const onFile = useRef(p.onFile);
+  onFile.current = p.onFile;
+
+  // Whenever a file or a size is chosen, make the version that will be inscribed.
+  useEffect(() => {
+    if (!original) return;
+    let live = true;
+    setBusy(true);
+    setProblem(null);
+    void (async () => {
+      try {
+        const type = guessType(original.name, original.type);
+        // A still picture can be drawn again. Drawings and animations would be spoiled by that, so they are kept as they are.
+        const still = isImageType(type) && type !== 'image/svg+xml' && type !== 'image/gif';
+        if (still && size !== 'original') {
+          const formats = await supportedFormats();
+          const s = SIZES[size];
+          const r = await resizeImage(original, original.name, { ...DEFAULT_OPTIONS, maxEdge: s.maxEdge, quality: s.quality, maxBytes: s.maxBytes, format: formats.includes('image/webp') ? 'image/webp' : 'image/jpeg' });
+          if (!live) return;
+          if (!r.fits) throw new Error(`This picture cannot be made smaller than ${bytes(r.bytes)} here. Try "Advanced", where the resizer has more settings.`);
+          const buf = new Uint8Array(await r.blob.arrayBuffer());
+          onFile.current({ name: r.name, type: r.type, bytes: buf, url: URL.createObjectURL(r.blob) });
+          setNote(`Made small on your device: ${bytes(r.originalBytes)} became ${bytes(r.bytes)} (${r.width} × ${r.height}). What the camera wrote into the file, such as place, time and device, is left out.`);
+        } else {
+          if (original.size > MAX_BODY) throw new Error(`That file is ${bytes(original.size)}. An inscription here holds up to ${bytes(MAX_BODY)}${still ? ': choose a smaller size' : ''}.`);
+          const buf = new Uint8Array(await original.arrayBuffer());
+          if (!live) return;
+          onFile.current({ name: original.name, type, bytes: buf, url: URL.createObjectURL(new Blob([buf], { type })) });
+          setNote(still ? 'Kept exactly as it is. A photo from a camera or phone can carry the place, the time and the device in the file, and that would be public for good.' : `Kept exactly as it is (${bytes(original.size)}).`);
+        }
+      } catch (e) {
+        if (live) setProblem((e as Error).message);
+      } finally {
+        if (live) setBusy(false);
+      }
+    })();
+    return () => { live = false; };
+  }, [original, size]);
+
+  const take = (f: File | null | undefined) => {
+    if (!f) return;
+    setNote(null);
+    setOriginal(f);
+  };
+  // Three speeds can share one rate on a quiet chain: the one that was pressed stays marked.
+  const fee = (label: string, rate: number | undefined) => {
+    const r = String(Math.max(MIN_FEE_RATE, Math.ceil(rate ?? MIN_FEE_RATE)));
+    return <button type="button" key={label} className={speed === label && p.feeRate === r ? 'active' : ''} onClick={() => { setSpeed(label); p.onFeeRate(r); }}>{label} <span className="dim">{r}</span></button>;
+  };
+  const still = !!original && isImageType(guessType(original.name, original.type)) && !/svg|gif/.test(original.type);
+
+  return (
+    <Card title="A photo or a few words">
+      <div className="quick-drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); take(e.dataTransfer.files?.[0]); }} onPaste={(e) => { const f = [...e.clipboardData.files][0]; if (f) { e.preventDefault(); take(f); } }}>
+        <div className="row">
+          <button type="button" className="btn primary" onClick={() => camera.current?.click()}>Take a photo</button>
+          <button type="button" className="btn" onClick={() => picker.current?.click()}>Choose a picture or file</button>
+          <span className="small dim">or drop or paste one here</span>
+          <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { take(e.target.files?.[0]); e.target.value = ''; }} />
+          <input ref={picker} type="file" hidden onChange={(e) => { take(e.target.files?.[0]); e.target.value = ''; }} />
+        </div>
+        {p.file ? (
+          <div className="quick-picked">
+            {p.file.type.startsWith('image/') && <img src={p.file.url} alt="What will be inscribed" />}
+            <div className="small">
+              <div><b>{p.file.name}</b> · {bytes(p.file.bytes.length)} · <span className="mono">{p.file.type}</span></div>
+              {still && (
+                <div className="seg" role="group" aria-label="Picture size" style={{ marginTop: 8 }}>
+                  {(['small', 'standard', 'large', 'original'] as SizeId[]).map((id) => <button type="button" key={id} className={size === id ? 'active' : ''} onClick={() => setSize(id)}>{id === 'original' ? 'Original' : SIZES[id].label}</button>)}
+                </div>
+              )}
+              {busy ? <div className="dim" style={{ marginTop: 8 }}>Working on the picture…</div> : note && <div className={size === 'original' && still ? 'amber' : 'muted'} style={{ marginTop: 8 }}>{note}</div>}
+              <button type="button" className="btn sm" style={{ marginTop: 8 }} onClick={() => { setOriginal(null); setNote(null); p.onText(''); }}>Write words instead</button>
+            </div>
+          </div>
+        ) : (
+          <Field wide label="Or write a few words" error={original ? null : p.errors.body === 'Write the content.' ? null : p.errors.body} hint={`${bytes(utf8(p.text).length)}. Every byte is stored on the chain, for good.`}>
+            <textarea className="input" rows={4} value={p.text} onChange={(e) => p.onText(e.target.value)} placeholder="Ownership, liberty, privacy." />
+          </Field>
+        )}
+        {problem && <div className="notice error" style={{ marginTop: 10 }}>{problem}</div>}
+      </div>
+
+      <div className="form-grid">
+        <Field label="Title (optional)" hint="Shown in galleries and on the market.">
+          <input className="input" value={p.title} maxLength={120} onChange={(e) => p.onTitle(e.target.value)} />
+        </Field>
+        <Field label="Description (optional)" error={p.mdBytes > METADATA_PUSH ? `Title and description are ${p.mdBytes} bytes together; keep them under ${METADATA_PUSH}.` : null}>
+          <input className="input" value={p.description} maxLength={400} onChange={(e) => p.onDescription(e.target.value)} />
+        </Field>
+        <Field wide label="Address that receives the inscription" error={p.destination ? p.errors.destination : null}
+          hint={<>A Taproot address ({p.net?.bech32 ?? 'gb'}1p…). Using the burner? <BurnerLink to={burner.receive('bsty')} className="">Show my burner&apos;s address</BurnerLink> and paste it here.</>}>
+          <input className="input mono" value={p.destination} onChange={(e) => p.onDestination(e.target.value.trim())} placeholder={`${p.net?.bech32 ?? 'gb'}1p…`} spellCheck={false} />
+        </Field>
+        <div className="field wide">
+          <span>Network fee (boost/vB)</span>
+          <div className="seg" role="group" aria-label="Network fee">
+            {fee('Slow', p.fees?.economyFee)}
+            {fee('Normal', p.fees?.halfHourFee)}
+            {fee('Fast', p.fees?.fastestFee)}
+          </div>
+          <span className="field-hint">10,000 boosts travel with the inscription and stay yours. Anything else, from a parent to your own content type, is under <button type="button" className="link-btn" onClick={p.onAllFields}>Advanced</button>.</span>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/** The third way to finish: do the whole thing in the burner wallet instead. */
+function BurnerHandoff() {
+  const burner = useBurner();
+  return (
+    <div>
+      <ol className="small steps">
+        <li>The burner opens on <b>Create an inscription</b>. Take the photo or write the words there.</li>
+        <li>Look at it as the gallery will show it, with the cost next to the button.</li>
+        <li>Hold once. The burner pays from its own balance, and the inscription lands in its gallery, ready to sell.</li>
+      </ol>
+      <div className="row">
+        <BurnerLink to={burner.mint} className="btn primary">Create it in Burner</BurnerLink>
+        <Link className="btn sm" to="/swap">Get BSTY first</Link>
+      </div>
+      <p className="tiny dim" style={{ marginBottom: 0 }}>A link cannot carry a picture, so what you chose on this page stays here: choose it again in the burner. The burner needs no recovery file, because it derives the one-time key from its own.</p>
+    </div>
   );
 }
 
@@ -588,6 +813,9 @@ function DirectInscribe({ chain, input, valid, title, outputs, feeRate, errors }
   const [sweepTo, setSweepTo] = useState('');
   const [revealRate, setRevealRate] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+  const burner = useBurner();
+  // The burner's Send screen, with the commit address and the exact amount filled in. Mainnet addresses only.
+  const payFromBurner = session && chain === 'main' ? linkOrNull(() => burner.pay({ to: session.commitAddress, amount: session.estimate.commitAmount, memo: 'Inscription' })) : null;
 
   // Never leave keys behind when the tool is closed; warn before closing an unfinished session.
   useEffect(() => {
@@ -712,6 +940,12 @@ function DirectInscribe({ chain, input, valid, title, outputs, feeRate, errors }
             <div className="tiny dim">{session.estimate.commitAmount.toLocaleString()} boosts</div>
             <div className="small muted" style={{ marginTop: 10 }}>to</div>
             <div className="mono break pay-address">{session.commitAddress} <Copy text={session.commitAddress} /></div>
+            {payFromBurner && !utxo && (
+              <div className="row" style={{ marginTop: 10 }}>
+                <BurnerLink to={payFromBurner} className="btn sm">Pay from Burner</BurnerLink>
+                <span className="tiny dim">Opens the burner's Send screen with this address and amount filled in.</span>
+              </div>
+            )}
           </div>
           {!utxo ? (
             <p className="small muted"><span className="live-dot on" /> Waiting for the payment… keep this tab open, or come back with the recovery file.</p>
@@ -759,6 +993,7 @@ function DirectInscribe({ chain, input, valid, title, outputs, feeRate, errors }
           <div className="row" style={{ marginTop: 10 }}>
             <Link className="btn sm" to={`/inscription/${built.inscriptionId}`}>View inscription</Link>
             <Link className="btn sm" to={`/tx/${built.txid}`}>View transaction</Link>
+            <Link className="btn sm" to={`/market/sell?inscription=${built.inscriptionId}`}>Sell it</Link>
             <button className="btn sm" onClick={() => { setSession(null); setStep('idle'); setBuilt(null); setUtxo(null); }}>Inscribe another</button>
           </div>
           <p className="tiny dim" style={{ marginBottom: 0 }}>The recovery file is no longer needed and can be deleted.</p>

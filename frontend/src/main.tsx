@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import './styles.css';
 import { LiveProvider } from './lib/live';
+import { SiteProvider } from './lib/site';
 import { api } from './lib/api';
 import { Layout } from './components/Layout';
 import { Card, Loading } from './components/ui';
@@ -20,9 +21,14 @@ import { Tokens, Brc20Token, RunePage } from './pages/Tokens';
 import { StatsPage } from './pages/Stats';
 import { ApiDocs } from './pages/ApiDocs';
 import { MarketPage, ListingPage, SellPage } from './pages/Market';
+import { PrivacyPage } from './pages/Privacy';
 
 // The inscribe tool carries the signing libraries; load it only when it is opened.
 const InscribePage = lazy(() => import('./pages/Inscribe').then((m) => ({ default: m.InscribePage })));
+// The swap page is a page of its own with its own forms; the dashboard only needs the small card.
+const SwapPage = lazy(() => import('./pages/Swap').then((m) => ({ default: m.SwapPage })));
+const DeskPage = lazy(() => import('./pages/Desk').then((m) => ({ default: m.DeskPage })));
+const swapPage = <Suspense fallback={<Card><Loading lines={6} /></Card>}><SwapPage /></Suspense>;
 
 /** /search?q=... deep links (also used by browsers' "search this site"). */
 function SearchPage() {
@@ -70,6 +76,10 @@ const router = createBrowserRouter(
         { path: '/market', element: <MarketPage /> },
         { path: '/market/sell', element: <SellPage /> },
         { path: '/market/listing/:id', element: <ListingPage /> },
+        { path: '/swap', element: swapPage },
+        { path: '/get-bsty', element: swapPage },
+        { path: '/desk', element: <Suspense fallback={<Card><Loading lines={6} /></Card>}><DeskPage /></Suspense> },
+        { path: '/privacy', element: <PrivacyPage /> },
         { path: '/inscription/:id', element: <InscriptionPage /> },
         // ord says "sat"; GlobalBoost says "boost". Old /sat links keep working.
         { path: '/boost/:boost', element: <BoostPage /> },
@@ -89,8 +99,10 @@ const router = createBrowserRouter(
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <LiveProvider>
-      <RouterProvider router={router} />
-    </LiveProvider>
+    <SiteProvider>
+      <LiveProvider>
+        <RouterProvider router={router} />
+      </LiveProvider>
+    </SiteProvider>
   </StrictMode>,
 );

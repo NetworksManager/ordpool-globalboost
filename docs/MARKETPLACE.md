@@ -7,6 +7,25 @@ completes it and pays the seller directly, in a single transaction.
 This document describes the design, what each side has to trust, and what is
 not built yet.
 
+## Three ways to sign
+
+The offer and the purchase are the same whoever signs them. What differs is
+how many steps it takes.
+
+| Wallet | Selling | Buying |
+| --- | --- | --- |
+| **GlobalBoost Burner** (in the browser) | Open the inscription, **Sell**, a price, hold. | Listing page, **Buy in Burner**, **Buy**, **Review**, hold. |
+| **GlobalBoost Wallet** (desktop, with its own node) | From its Ordinals screen. | From its market screen. |
+| **A console** (`globalboost-cli`, or the wallet's console) | The steps under "How a sale works" below: copy a command, paste the result. | The same. |
+
+The pages put the burner first, because it is the shortest: the sell page
+opens the inscription in the burner, and every listing has a **Buy in Burner**
+button that opens that listing there (`#/market/<id>`). The burner speaks the
+API below as it is, checks every offer and every purchase itself before it
+signs, and keeps the manage code. [BURNER.md](BURNER.md) has the links and what
+was tested. Somebody who needs BSTY first is sent to `/swap`
+([SWAP.md](SWAP.md)).
+
 ## How a sale works
 
 ### 1. The seller signs an offer
@@ -201,7 +220,8 @@ arrives on output 1 at the same position.
   collection is a filter on the parent inscription or the metaprotocol.
 - Paying from legacy addresses, and listing inscriptions that sit on SegWit v0
   or legacy outputs.
-- Signing in the page with a connected wallet. Today both sides paste a
-  command into the GlobalBoost Wallet console. A wallet hand-off (deep link) is
-  the natural next step.
+- Signing inside the explorer's own page. It is not planned: a page that signs
+  would have to hold a key. Since 1.3.0 both sides are handed to a wallet
+  instead (the burner by link, the GlobalBoost Wallet from its own screens),
+  and the console steps remain for everything else.
 - Sale history charts.
